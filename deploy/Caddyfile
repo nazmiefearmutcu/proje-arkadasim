@@ -2,3 +2,9 @@
 	encode zstd gzip
 	reverse_proxy app:3000
 }
+
+# Eski ya da ek adresler (ör. www ve eski sslip.io adresi) ana adrese kalıcı yönlendirilir.
+# Ayar yoksa docker-compose zararsız bir yer tutucu verir (yalnız HTTP, sertifika istenmez).
+{$REDIRECT_ADDRESSES} {
+	redir https://{$SITE_ADDRESS}{uri} permanent
+}
