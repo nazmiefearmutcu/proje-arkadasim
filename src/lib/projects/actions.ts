@@ -13,6 +13,8 @@ import { toListJson } from "@/lib/json-fields";
 import { notify } from "@/lib/notify";
 import { moderationForEditedProject, moderationForNewProject, notifyFollowersOfNewProject } from "@/lib/moderation/review";
 import { isBlockedEitherWay } from "@/lib/permissions";
+import { ImageSaveError, imageFilesOfProject, saveProjectImagesInTx } from "@/lib/project-images/service";
+import { deleteProjectImageFiles } from "@/lib/project-images/storage";
 import { searchTokens, toSearchText } from "@/lib/tr";
 import {
   applySchema,
@@ -191,8 +193,10 @@ export async function createProjectAction(_prev: FormState, formData: FormData):
   const tags = toListJson(input.tags);
   // Otomatik içerik denetimi: şüpheli ilan editör onayına kadar yayına girmez (spec 2026-11-27 §3).
   const moderation = await moderationForNewProject(viewer.id, contentOf(input));
-  const project = await db.$transaction(async (tx) =>
-    tx.project.create({
+  let project: { id: string };
+  try {
+    project = await db.$transaction(async (tx) => {
+      const created = await tx.project.create({
       data: {
         ownerId: viewer.id,
         ...moderation,
@@ -216,8 +220,14 @@ export async function createProjectAction(_prev: FormState, formData: FormData):
         members: { create: { userId: viewer.id, isOwner: true } },
       },
       select: { id: true },
-    }),
-  );
+      });
+      await saveProjectImagesInTx(tx, viewer.id, created.id, input.images);
+      return created;
+    });
+  } catch (error) {
+    if (error instanceof ImageSaveError) return fail(error.message, { images: error.message });
+    throw error;
+  }
 
   // Bekletilen ilan için takipçilere bildirim, editör onayında gider.
   if (moderation.moderationStatus === "APPROVED") {
@@ -282,7 +292,9 @@ export async function updateProjectAction(
 
   const tags = toListJson(input.tags);
   const moderation = await moderationForEditedProject(project, contentOf(input));
-  await db.$transaction(async (tx) => {
+  let removedFiles: string[];
+  try {
+  removedFiles = await db.$transaction(async (tx) => {
     await tx.project.update({
       where: { id: projectId },
       data: {
@@ -316,7 +328,15 @@ export async function updateProjectAction(
         await tx.projectRole.create({ data: { ...fields, projectId } });
       }
     }
+
+    return saveProjectImagesInTx(tx, viewer.id, projectId, input.images);
   });
+  } catch (error) {
+    if (error instanceof ImageSaveError) return fail(error.message, { images: error.message });
+    throw error;
+  }
+  // Formdan çıkarılan görsellerin dosyaları kayıt bittikten sonra silinir.
+  await deleteProjectImageFiles(removedFiles).catch(() => undefined);
 
   revalidateProject(projectId);
   revalidatePath(`/projeler/${projectId}/duzenle`);
@@ -350,7 +370,9 @@ export async function deleteProjectAction(projectId: string): Promise<ActionResu
   const project = await db.project.findUnique({ where: { id: projectId }, select: { ownerId: true } });
   if (!project || project.ownerId !== viewer.id) return fail(NO_PERMISSION);
 
+  const files = await imageFilesOfProject(projectId);
   await db.project.delete({ where: { id: projectId } });
+  await deleteProjectImageFiles(files).catch(() => undefined);
   revalidatePath("/projeler");
   revalidatePath(`/projeler/${projectId}`);
   redirect("/projeler?filtre=benim");

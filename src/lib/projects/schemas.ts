@@ -73,6 +73,16 @@ export const projectInputSchema = z
       )
       .max(8, { error: "En fazla 8 etiket ekleyebilirsin." })
       .default([]),
+    // İçerik görselleri: önceden yüklenmiş görsellerin kimlikleri, sırasıyla (ilki kapak).
+    images: z
+      .array(
+        z.object({
+          id: z.string().min(1).max(64),
+          alt: z.string().trim().max(120, { error: "Görsel açıklaması en fazla 120 karakter olabilir." }).default(""),
+        }),
+      )
+      .max(4, { error: "En fazla 4 görsel ekleyebilirsin." })
+      .default([]),
     roles: z
       .array(roleInputSchema)
       .min(1, { error: "En az bir beceri ekle." })

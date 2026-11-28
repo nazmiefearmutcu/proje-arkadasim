@@ -33,6 +33,7 @@ function makeRow(overrides: Partial<ProjectCardRow> = {}): ProjectCardRow {
       { id: "r4", title: "Kasa tasarımcısı", disciplineGroup: "tasarim", slots: 1, _count: { members: 0 } },
     ],
     _count: { members: 2 },
+    images: [],
     ...overrides,
   } as unknown as ProjectCardRow;
 }
@@ -67,6 +68,14 @@ describe("toProjectCardData", () => {
       makeRow({ owner: { ...owner, verificationStatus: "PENDING" } } as Partial<ProjectCardRow>),
     );
     expect(pending.owner.verified).toBe(false);
+  });
+
+  it("uses the first image as the cover, or null without images", () => {
+    expect(toProjectCardData(makeRow()).cover).toBeNull();
+    const data = toProjectCardData(
+      makeRow({ images: [{ id: "i1", fileName: "abc.png", alt: "Ön yüz" }] } as Partial<ProjectCardRow>),
+    );
+    expect(data.cover).toEqual({ id: "i1", url: "/api/project-images/abc.png", alt: "Ön yüz" });
   });
 
   it("copies the card fields", () => {

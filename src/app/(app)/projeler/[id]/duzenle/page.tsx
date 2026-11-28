@@ -22,6 +22,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
     workMode: project.workMode,
     city: project.city,
     tags: project.tags,
+    images: project.images,
     roles: project.roles.map((role) => ({
       id: role.id,
       title: role.title,

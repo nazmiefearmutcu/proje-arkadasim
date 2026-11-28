@@ -41,6 +41,19 @@ export function ProjectCard({ project, viewer }: ProjectCardProps) {
 
   return (
     <article className="min-w-0 overflow-hidden rounded-card border border-line bg-surface transition-colors hover:border-perf">
+      {project.cover ? (
+        // Kapak bağlantısı başlıkla aynı yere gider; klavye ve ekran okuyucu başlık bağlantısını kullanır.
+        <Link href={href} tabIndex={-1} aria-hidden="true" className="block border-b border-line bg-surface-2">
+          {/* eslint-disable-next-line @next/next/no-img-element -- korumalı adres; next/image önbelleği uygun değil */}
+          <img
+            src={project.cover.url}
+            alt=""
+            loading="lazy"
+            decoding="async"
+            className={cn("aspect-[16/9] w-full object-cover sm:aspect-[5/2]", closed && "opacity-70")}
+          />
+        </Link>
+      ) : null}
       <div className="p-5 pb-4">
         <div className="mb-3 flex items-start justify-between gap-3">
           <div className="flex min-w-0 items-center gap-2.5">

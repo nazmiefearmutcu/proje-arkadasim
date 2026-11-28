@@ -1,4 +1,5 @@
 import type { Prisma } from "@prisma/client";
+import { projectImagesSelect, toProjectImageView, type ProjectImageView } from "@/lib/project-images/view";
 
 /** Herkese açık kişi özeti. Ad, görüntüleyiciye göre `displayName` ile gösterilir. */
 export type PersonSummary = {
@@ -68,6 +69,8 @@ export const projectCardInclude = {
     },
   },
   _count: { select: { members: true } },
+  // Kartta yalnız kapak (ilk görsel) gösterilir.
+  images: { ...projectImagesSelect, take: 1 },
 } satisfies Prisma.ProjectInclude;
 
 export type ProjectCardRow = Prisma.ProjectGetPayload<{
@@ -92,6 +95,8 @@ export type ProjectCardData = {
   /** Rol şeritleri, rol sırasıyla. `full`: kontenjanı dolmuş ("koparılmış") rol. */
   roles: ProjectCardRole[];
   owner: PersonSummary;
+  /** Kapak görseli (projenin ilk görseli); yoksa null. */
+  cover: ProjectImageView | null;
 };
 
 export type ProjectCardRole = {
@@ -130,5 +135,6 @@ export function toProjectCardData(row: ProjectCardRow): ProjectCardData {
     openRoleCount,
     roles,
     owner: toPersonSummary(row.owner),
+    cover: row.images[0] ? toProjectImageView(row.images[0]) : null,
   };
 }

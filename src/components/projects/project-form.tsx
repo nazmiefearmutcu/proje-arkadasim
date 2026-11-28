@@ -1,11 +1,13 @@
 "use client";
 
 import { Minus, Plus, Trash2, X } from "lucide-react";
-import { useActionState, useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useActionState, useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { CATEGORIES, CITIES, DISCIPLINE_GROUPS, STAGES, WORK_MODES, getDisciplineGroup } from "@/config/taxonomy";
 import { zodFieldErrors, type ActionResult } from "@/lib/action-result";
 import { cn } from "@/lib/cn";
 import { projectInputSchema } from "@/lib/projects/schemas";
+import type { ProjectImageView } from "@/lib/project-images/view";
+import { ProjectImagesField, type ProjectImageValue } from "./project-images-field";
 import { DisciplineChip } from "@/components/common/discipline-chip";
 import { Button, ButtonLink, buttonClasses } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
@@ -34,6 +36,8 @@ export interface ProjectFormInitial {
   city: string | null;
   tags: string[];
   roles: ProjectFormRole[];
+  /** Kayıtlı içerik görselleri, sırasıyla (ilki kapak). */
+  images?: ProjectImageView[];
 }
 
 export type ProjectFormAction = (prev: ActionResult | null, formData: FormData) => Promise<ActionResult>;
@@ -105,6 +109,16 @@ export function ProjectForm({ action, initial = EMPTY_INITIAL, submitLabel, canc
   const [city, setCity] = useState(initial.city ?? "");
   const [tags, setTags] = useState<string[]>(initial.tags);
   const [tagInput, setTagInput] = useState("");
+  const [images, setImages] = useState<ProjectImageValue[]>(() =>
+    (initial.images ?? []).map((image) => ({ id: image.id, alt: image.alt })),
+  );
+  const [uploading, setUploading] = useState(false);
+  const [waitNotice, setWaitNotice] = useState(false);
+  const onImagesChange = useCallback((next: ProjectImageValue[], busy: boolean) => {
+    setImages(next);
+    setUploading(busy);
+    if (!busy) setWaitNotice(false);
+  }, []);
   const [submitted, setSubmitted] = useState(false);
   // Her başarısız istemci gönderiminde artar; hata alanları çizildikten sonra odak taşınır.
   const [invalidSubmits, setInvalidSubmits] = useState(0);
@@ -131,6 +145,7 @@ export function ProjectForm({ action, initial = EMPTY_INITIAL, submitLabel, canc
     workMode,
     city: needsCity(workMode) && city ? city : null,
     tags,
+    images,
     roles: roles.map((role) => ({
       ...(role.id ? { id: role.id } : {}),
       title: role.title,
@@ -157,8 +172,13 @@ export function ProjectForm({ action, initial = EMPTY_INITIAL, submitLabel, canc
     return serverErrors[key] ?? (submitted ? clientErrors[key] : undefined);
   }
 
-  const formError =
-    state && !state.ok ? state.error : submitted && !parsed.success ? "Lütfen işaretli alanları düzelt." : null;
+  const formError = waitNotice
+    ? "Görseller yükleniyor. Yükleme bitince tekrar kaydet."
+    : state && !state.ok
+      ? state.error
+      : submitted && !parsed.success
+        ? "Lütfen işaretli alanları düzelt."
+        : null;
 
   function addTag(raw: string): void {
     const value = raw.trim();
@@ -199,6 +219,12 @@ export function ProjectForm({ action, initial = EMPTY_INITIAL, submitLabel, canc
       action={formAction}
       noValidate
       onSubmit={(event) => {
+        if (uploading) {
+          event.preventDefault();
+          setWaitNotice(true);
+          setInvalidSubmits((count) => count + 1);
+          return;
+        }
         setSubmitted(true);
         if (!parsed.success) {
           event.preventDefault();
@@ -218,6 +244,10 @@ export function ProjectForm({ action, initial = EMPTY_INITIAL, submitLabel, canc
           {formError}
         </p>
       ) : null}
+
+      <Section title="İçerik">
+        <ProjectImagesField initial={initial.images ?? []} onChange={onImagesChange} error={errorFor("images")} />
+      </Section>
 
       <Section title="Temel bilgiler">
         <Field id="title" label="Başlık" hint="8 ile 80 karakter arası." error={errorFor("title")}>

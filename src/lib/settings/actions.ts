@@ -5,6 +5,8 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { disciplineGroupForDepartment } from "@/config/taxonomy";
 import { removeUserAvatars } from "@/lib/avatar-storage";
+import { imageFilesOfUser } from "@/lib/project-images/service";
+import { deleteProjectImageFiles } from "@/lib/project-images/storage";
 import { enableSecureDelete } from "@/lib/verification/wipe";
 import { getCurrentUser, isVerified } from "@/lib/auth/guards";
 import { hashPassword, validatePasswordStrength, verifyPassword } from "@/lib/auth/password";
@@ -233,11 +235,13 @@ export async function deleteAccountAction(
   }
 
   await removeUserAvatars(viewer.id).catch(() => undefined);
+  const imageFiles = await imageFilesOfUser(viewer.id);
   // Hesapla birlikte silinen satırlar (belge denemeleri dahil) dosyada okunur kalmasın.
   await db.$transaction(async (tx) => {
     await enableSecureDelete(tx);
     await tx.user.delete({ where: { id: viewer.id } });
   });
+  await deleteProjectImageFiles(imageFiles).catch(() => undefined);
   await destroySession();
   // redirect bir istisna fırlatır; try/catch içine alınmaz.
   redirect("/?hesap=silindi");

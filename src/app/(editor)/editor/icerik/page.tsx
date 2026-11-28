@@ -1,5 +1,6 @@
 import { ShieldCheck } from "lucide-react";
 import { ModerationActions } from "@/components/editor/moderation-actions";
+import { ProjectImageStrip } from "@/components/editor/project-image-strip";
 import { Chip } from "@/components/ui/chip";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
@@ -12,6 +13,7 @@ import { FLAG_LABELS } from "@/lib/moderation/assess";
 import type { FlagCode } from "@/lib/moderation/assess";
 import type { RemovalReason } from "@/lib/moderation/reasons";
 import { REPORTED_LABEL } from "@/lib/moderation/review";
+import { projectImagesSelect, toProjectImageView } from "@/lib/project-images/view";
 import { relativeTimeTr } from "@/lib/time";
 
 export function generateMetadata() {
@@ -54,6 +56,7 @@ const projectSelect = {
     select: { username: true, firstName: true, lastName: true, university: true, createdAt: true },
   },
   roles: { orderBy: { id: "asc" as const }, select: { id: true, title: true, description: true, slots: true } },
+  images: projectImagesSelect,
 };
 
 /**
@@ -175,6 +178,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ s
                   ) : null}
 
                   <p className="t-body t-prose text-ink-2">{project.summary}</p>
+
+                  {project.images.length > 0 ? <ProjectImageStrip images={project.images.map(toProjectImageView)} /> : null}
 
                   <details className="group rounded-control border border-line bg-surface-2">
                     <summary className="min-h-11 cursor-pointer px-3 py-2.5 t-label text-ink">İlanın tamamını oku</summary>

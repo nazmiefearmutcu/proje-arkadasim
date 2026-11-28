@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { purgeProjectImages } from "@/lib/project-images/service";
 import { purgeExpiredMaskedText } from "@/lib/verification/purge-masked";
 
 // Saklama süresi temizliği (spec §6.2). Üç yol var: istek tetiklemeli (maybeRunPurge, saatte
@@ -18,6 +19,8 @@ export interface PurgeCounts {
   resetTokens: number;
   /** LOGIN_LOG_RETENTION_DAYS gününden eski giriş kayıtları. */
   loginEvents: number;
+  /** Kaydedilmeyen ya da sahipsiz kalan proje görselleri. */
+  projectImages: number;
 }
 
 /**
@@ -42,12 +45,14 @@ export async function runPurge(now: Date = new Date()): Promise<PurgeCounts> {
     where: { OR: [{ usedAt: { not: null } }, { expiresAt: { lte: now } }] },
   });
   const loginEvents = await db.loginEvent.deleteMany({ where: { createdAt: { lt: loginCutoff } } });
+  const projectImages = await purgeProjectImages(now);
 
   return {
     maskedTexts,
     sessions: sessions.count,
     resetTokens: resetTokens.count,
     loginEvents: loginEvents.count,
+    projectImages,
   };
 }
 

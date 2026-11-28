@@ -11,6 +11,7 @@ import {
   type ProjectCardData,
 } from "@/lib/dto";
 import { parseList } from "@/lib/json-fields";
+import { projectImagesSelect, toProjectImageView, type ProjectImageView } from "@/lib/project-images/view";
 import { searchTokens } from "@/lib/tr";
 
 // Okuma sorguları. Yazmalar actions.ts içindedir.
@@ -151,6 +152,8 @@ export interface ProjectDetail {
   /** APPROVED ya da PENDING (editör onayı bekliyor; yalnız sahip görür). */
   moderationStatus: string;
   tags: string[];
+  /** İçerik görselleri, sırasıyla (ilki kapak). */
+  images: ProjectImageView[];
   createdAt: Date;
   updatedAt: Date;
   owner: PersonSummary;
@@ -194,6 +197,7 @@ export async function getProjectDetail(id: string, viewer: CurrentUser | null): 
       tagsJson: true,
       createdAt: true,
       updatedAt: true,
+      images: projectImagesSelect,
       owner: { select: personSummarySelect },
       roles: {
         orderBy: { id: "asc" },
@@ -352,6 +356,7 @@ export async function getProjectDetail(id: string, viewer: CurrentUser | null): 
     status: row.status,
     moderationStatus: row.moderationStatus,
     tags: parseList(row.tagsJson),
+    images: row.images.map(toProjectImageView),
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
     owner: personFor(row.owner),

@@ -11,6 +11,7 @@ import { ArrowLeft } from "lucide-react";
 import { UserRow } from "@/components/common/user-row";
 import { VerifiedLine } from "@/components/common/verified-stamp";
 import { OwnerPanel } from "@/components/projects/owner-panel";
+import { ProjectGallery } from "@/components/projects/project-gallery";
 import { ProjectActions, type ProjectViewerState } from "@/components/projects/project-actions";
 import { getCurrentUser } from "@/lib/auth/guards";
 import { cn } from "@/lib/cn";
@@ -90,6 +91,7 @@ export default async function Page({
         </Link>
 
         <article className="flex min-w-0 flex-col overflow-hidden rounded-card border border-line bg-surface lg:col-start-1 lg:row-span-2 lg:row-start-2">
+          <ProjectGallery images={project.images} title={project.title} />
           <div className="flex flex-col gap-5 p-6 sm:p-7">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
               <Avatar

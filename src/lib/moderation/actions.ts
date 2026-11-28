@@ -7,6 +7,8 @@ import type { ActionResult } from "@/lib/action-result";
 import { getCurrentUser, isAdmin } from "@/lib/auth/guards";
 import { db } from "@/lib/db";
 import { notify } from "@/lib/notify";
+import { imageFilesOfProject } from "@/lib/project-images/service";
+import { deleteProjectImageFiles } from "@/lib/project-images/storage";
 import { REMOVAL_REASONS } from "./reasons";
 import type { RemovalReason } from "./reasons";
 import { notifyFollowersOfNewProject } from "./review";
@@ -107,6 +109,7 @@ export async function removeProjectAction(input: { projectId: string; reason: st
   });
   if (!project) return fail(NOT_FOUND);
 
+  const files = await imageFilesOfProject(project.id);
   const deleted = await db.$transaction(async (tx) => {
     const result = await tx.project.deleteMany({ where: { id: project.id } });
     if (result.count === 0) return false;
@@ -120,6 +123,7 @@ export async function removeProjectAction(input: { projectId: string; reason: st
     return true;
   });
   if (!deleted) return fail(NOT_FOUND);
+  await deleteProjectImageFiles(files).catch(() => undefined);
 
   const label = REMOVAL_REASONS[reason];
   await notify({
@@ -129,5 +133,46 @@ export async function removeProjectAction(input: { projectId: string; reason: st
   });
 
   revalidateModeration(project.id);
+  return ok();
+}
+
+/**
+ * İlandaki tek bir görseli kaldırır (ilanın geri kalanı yerinde kalır): uygunsuz ya da reklam içeren
+ * görsel için. Dosya da silinir; karar denetim kaydına yazılır.
+ */
+export async function removeProjectImageAction(imageId: string): Promise<ActionResult> {
+  const editor = await currentEditor();
+  if (!editor) return fail(NOT_EDITOR);
+  if (typeof imageId !== "string" || imageId.length === 0 || imageId.length > 64) return fail("Görsel bulunamadı.");
+
+  const image = await db.projectImage.findUnique({
+    where: { id: imageId },
+    select: { id: true, fileName: true, projectId: true, project: { select: { ownerId: true } } },
+  });
+  if (!image || !image.projectId || !image.project) return fail("Görsel bulunamadı. Sayfayı yenile.");
+  const projectId = image.projectId;
+  const ownerId = image.project.ownerId;
+
+  const deleted = await db.$transaction(async (tx) => {
+    const result = await tx.projectImage.deleteMany({ where: { id: image.id } });
+    if (result.count === 0) return false;
+    // Kalan görseller yeniden sıralanır; ilki kapak olur.
+    const rest = await tx.projectImage.findMany({
+      where: { projectId },
+      orderBy: [{ position: "asc" }, { createdAt: "asc" }],
+      select: { id: true },
+    });
+    for (const [position, row] of rest.entries()) {
+      await tx.projectImage.update({ where: { id: row.id }, data: { position } });
+    }
+    await tx.adminAuditLog.create({
+      data: { adminId: editor.id, action: "DELETE_PROJECT_IMAGE", targetUserId: ownerId, targetId: projectId },
+    });
+    return true;
+  });
+  if (!deleted) return fail("Görsel bulunamadı. Sayfayı yenile.");
+  await deleteProjectImageFiles([image.fileName]).catch(() => undefined);
+
+  revalidateModeration(projectId);
   return ok();
 }

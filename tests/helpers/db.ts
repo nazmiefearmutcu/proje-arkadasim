@@ -14,6 +14,7 @@ export async function resetDb(): Promise<void> {
     db.conversation.deleteMany(),
     db.introduction.deleteMany(),
     db.follow.deleteMany(),
+    db.projectImage.deleteMany(),
     db.projectInvite.deleteMany(),
     db.joinRequest.deleteMany(),
     db.projectMember.deleteMany(),

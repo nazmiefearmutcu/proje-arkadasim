@@ -45,6 +45,7 @@ model User {
   verificationAttempts VerificationAttempt[] @relation("VerificationUser")
   reviewedAttempts     VerificationAttempt[] @relation("VerificationReviewer")
   projects             Project[]
+  projectImages        ProjectImage[]
   projectMemberships   ProjectMember[]
   joinRequests         JoinRequest[]
   invitesSent          ProjectInvite[] @relation("InviteInviter")
@@ -165,11 +166,30 @@ model Project {
   joinRequests  JoinRequest[]
   invites       ProjectInvite[]
   notifications Notification[]
+  images        ProjectImage[]
 
   @@index([ownerId, createdAt])
   @@index([status, createdAt])
   @@index([moderationStatus, createdAt])
   @@index([searchText])
+}
+
+// Projenin içerik görselleri (en fazla 4; position 0 kapaktır). Görsel formdan önce yüklenir:
+// projectId boşken yalnız yükleyen görür ve form kaydedilince projeye bağlanır. Bağlanmayan
+// görseller 24 saat sonra temizlenir. Dosya storage/project-images altındadır; meta verisi atılmıştır.
+model ProjectImage {
+  id        String   @id @default(cuid())
+  ownerId   String
+  owner     User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  projectId String?
+  project   Project? @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  fileName  String   @unique
+  alt       String   @default("")
+  position  Int      @default(0)
+  createdAt DateTime @default(now())
+
+  @@index([projectId, position])
+  @@index([ownerId, projectId])
 }
 
 model ProjectRole {

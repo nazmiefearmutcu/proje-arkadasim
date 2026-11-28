@@ -10,6 +10,7 @@ runPurge()
     console.info(`- Süresi dolmuş oturum: ${counts.sessions}`);
     console.info(`- Kullanılmış veya süresi dolmuş sıfırlama jetonu: ${counts.resetTokens}`);
     console.info(`- Eski giriş kaydı: ${counts.loginEvents}`);
+    console.info(`- Kaydedilmemiş ya da sahipsiz proje görseli: ${counts.projectImages}`);
   })
   .catch((error: unknown) => {
     const name = error instanceof Error ? error.name : "bilinmeyen";

@@ -47,6 +47,7 @@ next-env.d.ts
 *.db-journal
 *.db-wal
 /storage
+/prisma/test-project-images
 .env
 /prisma/*.db*
 

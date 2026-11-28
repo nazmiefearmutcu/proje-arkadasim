@@ -18,6 +18,8 @@ export default defineConfig({
       DATABASE_URL: testDatabaseUrl,
       // Yapay zeka yolunun testleri için "ai" modu; editör modu ayrı testte açıkça seçilir.
       VERIFICATION_MODE: "ai",
+      // Proje görselleri testlerde ayrı klasöre yazılır; geliştirme dosyalarına dokunulmaz.
+      PROJECT_IMAGE_DIR: fileURLToPath(new URL("./prisma/test-project-images", import.meta.url)),
     },
     globalSetup: "./tests/global-setup.ts",
     // Tek SQLite dosyası paylaşıldığı için test dosyaları sırayla çalışır.
