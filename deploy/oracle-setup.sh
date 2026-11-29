@@ -89,7 +89,14 @@ if sudo docker volume inspect proje-arkadasim_app-data >/dev/null 2>&1; then
 fi
 
 echo "==> Derleme (ilk seferde birkaç dakika sürer)"
-sudo docker compose --env-file "$ENV_FILE" build
+# Derleme, yazı tiplerini Google Fonts'tan indirir; ara sıra gelen bozuk bir yanıt derlemeyi düşürür.
+# Böyle geçici hatalar için üç kez denenir. Derleme başarısız olursa çalışan sürüm olduğu gibi kalır.
+for attempt in 1 2 3; do
+  if sudo docker compose --env-file "$ENV_FILE" build; then break; fi
+  if [ "$attempt" = 3 ]; then echo "Derleme üç denemede de başarısız oldu; çalışan sürüm değişmedi." >&2; exit 1; fi
+  echo "Derleme başarısız (deneme $attempt/3); 20 saniye sonra yeniden denenecek."
+  sleep 20
+done
 
 echo "==> Veri klasörlerinin sahipliği"
 # Uygulama root değil, imajdaki "node" kullanıcısıyla çalışır. Eski kurulumlarda root'a ait kalan
