@@ -45,8 +45,8 @@ export default function Page() {
 
       <LegalSection title="Gönüllülük">
         <p>
-          Bu rıza isteğe bağlıdır ve hizmeti kullanmanın koşulu değildir. Rıza vermezsen belgen yurt dışına
-          gönderilmez; ekibimiz en geç 24 saat içinde manuel olarak inceler.
+          Bu rıza isteğe bağlıdır ve hizmeti kullanmanın koşulu değildir. Rıza vermezsen belgen yapay zeka
+          sağlayıcısına gönderilmez; ekibimiz en geç 24 saat içinde manuel olarak inceler.
         </p>
       </LegalSection>
 

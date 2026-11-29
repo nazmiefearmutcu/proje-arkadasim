@@ -1,5 +1,6 @@
 import {
   AI_PROVIDER,
+  HOSTED_ABROAD,
   LEGAL,
   MASKED_TEXT_RETENTION_DAYS,
   RESET_TOKEN_MINUTES,
@@ -151,13 +152,21 @@ export default function Page() {
       </LegalSection>
 
       <LegalSection title="Yurt dışına aktarım">
+        {HOSTED_ABROAD && (
+          <p>
+            Platformun sunucuları ve veritabanı {LEGAL.hostingProvider} altyapısında, {LEGAL.hostingCountry}{" "}
+            konumundadır. Bu nedenle hesap, profil, proje, mesaj ve giriş kayıtları dahil platformda tuttuğumuz bütün
+            kişisel veriler bu ülkedeki sunucularda saklanır ve işlenir. Belge doğrulamasında yüklediğin dosya da
+            bu sunucularda, yalnızca bellekte işlenir. Aktarımın hukuki dayanağı: {LEGAL.hostingTransferBasis}.
+          </p>
+        )}
         <p>
-          Maskelenmiş belge metni, yalnızca açık rıza vermen hâlinde yapay zeka incelemesi için yurt dışındaki{" "}
+          Maskelenmiş belge metni, yalnızca açık rıza vermen hâlinde yapay zeka incelemesi için{" "}
           {AI_PROVIDER.company} ({AI_PROVIDER.name}, {AI_PROVIDER.country}) sağlayıcısına gönderilir. Belge dosyası
-          ve fotoğrafı hiçbir zaman gönderilmez.
+          ve fotoğrafı bu sağlayıcıya hiçbir zaman gönderilmez.
         </p>
         <p>
-          Açık rıza vermezsen belgen yurt dışına gönderilmez; ekibimiz tarafından manuel olarak incelenir. Hedeflenen
+          Açık rıza vermezsen belgen yapay zeka sağlayıcısına gönderilmez; ekibimiz tarafından manuel olarak incelenir. Hedeflenen
           inceleme süresi 24 saattir. Açık rıza isteğe bağlıdır ve hizmet koşulu değildir. Maskelenmiş metin yalnızca
           manuel inceleme gerektiğinde saklanır ve karar anında ya da en geç {MASKED_TEXT_RETENTION_DAYS} gün içinde
           silinir.

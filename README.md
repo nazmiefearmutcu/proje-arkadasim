@@ -161,7 +161,7 @@ Yükleme `POST /api/verification` üzerinden tek bir istekte tamamlanır; belge 
 
 - Aydınlatma metni kayıt öncesinde gösterilir; metin sürümlüdür (`LEGAL_VERSION`) ve her onay `Consent` tablosunda ayrı satır olarak tutulur.
 - Açık rıza ayrı ve isteğe bağlıdır; hizmet şartı değildir. Reddeden kullanıcı yerli manuel inceleme yolunu kullanır. Rıza geri alınabilir ve sonraki aktarımları durdurur.
-- Veri minimizasyonu: belge dosyası saklanmaz; yurt dışına yalnızca maskeli metin gider; misafirlere soyad yalnız baş harfle gösterilir.
+- Veri minimizasyonu: belge dosyası saklanmaz; yapay zeka sağlayıcısına yalnızca maskeli metin gider; misafirlere soyad yalnız baş harfle gösterilir.
 - Saklama ve imha: `npm run purge` (ve uygulama içi tetikleme) süresi geçmiş maskeli metinleri, oturumları, şifre sıfırlama jetonlarını ve giriş kayıtlarını temizler.
 - İlgili kişi hakları: veriler JSON olarak indirilebilir, rıza geri alınabilir, hesap kalıcı olarak silinebilir (kayıtlara bağlı veriler cascade ile silinir; denetim kayıtları ve şikayetler kalır, kullanıcı alanları boşalır).
 - Güvenlik: scrypt şifre özeti, httpOnly ve SameSite=Lax oturum çerezi (üretimde Secure), oturum jetonunun veritabanında SHA-256 özeti, değişiklik isteklerinde Origin kontrolü, hız sınırları, yönetici eylemleri için denetim kaydı (`AdminAuditLog`). Belge içeriği ve maskeli metin hiçbir zaman loglanmaz.
@@ -185,12 +185,16 @@ Yükleme `POST /api/verification` üzerinden tek bir istekte tamamlanır; belge 
   yüklemeleri kullanıcı başına sınırlıdır.
 - **Dış istekler:** e-Devlet sorgusu yalnız `turkiye.gov.tr` alan adlarına HTTPS ile gider; başka adrese
   yönlendirme, büyük yanıt ve uzun süren istek reddedilir.
-- **Bilinen bağımlılık uyarıları:** `npm audit`, Next.js içindeki `postcss` ve Prisma CLI'daki `effect` için
-  uyarı verir. İkisi de yalnız derleme ya da komut satırında, projenin kendi dosyalarıyla çalışır; kullanıcı girdisi
-  işlemez. Düzeltme Next.js 16 ve Prisma 7'ye geçiş gerektirir (kırıcı sürüm); ayrı bir güncelleme olarak yapılmalıdır.
-- **Önerilen sunucu adımları:** VM'de yalnız 22, 80 ve 443 açık kalsın; SSH parola girişini kapatıp anahtarla
-  girin; `prod.db` yedeğini düzenli alın. Docker kapsayıcısı şu an root kullanıcıyla çalışır; root olmayan
-  kullanıcıya geçiş, mevcut veri birimlerinin sahipliğini değiştirmeyi gerektirdiği için ayrı ve denenerek yapılmalıdır.
+- **Bağımlılıklar:** Next.js içindeki `postcss` ile Prisma CLI'daki `effect` ve `deepmerge-ts`, `package.json`
+  içindeki `overrides` ile aynı ana sürümün yamalı sürümlerine sabitlenir (Next.js 16 / Prisma 7'ye geçmeden).
+  Next.js ya da Prisma büyük sürüm atladığında bu `overrides` kaldırılıp `npm audit` yeniden çalıştırılmalıdır.
+- **Sunucu:** Uygulama kapsayıcıda root değil, ayrıcalıksız `node` kullanıcısıyla çalışır; kodu değiştiremez,
+  yalnız veritabanı, yüklemeler ve Next önbelleği klasörlerine yazabilir. Çalışma imajında geliştirme paketleri
+  ve derleme önbelleği yoktur. Kurulum betiği (`deploy/oracle-setup.sh`) SSH'de parola ve root girişini kapatır,
+  dışarıya yalnız 22, 80 ve 443'ü açar, her gece ve her güncellemeden önce veritabanı ile yüklemeleri yedekler
+  (`deploy/backup.sh`, 14 gün) ve eski Docker imajlarını temizler. Ubuntu'nun otomatik güvenlik güncellemeleri
+  açıktır; çekirdek güncellemelerinin devreye girmesi için ara sıra yeniden başlatma gerekir. Yedekler aynı VM'de
+  durur; ara sıra bir kopyasını dışarı alın (`deploy/ORACLE.md`).
 - Çerezler yalnız zorunlu oturum çerezidir; çerez onay bandı gerekmez. Ayrıntı `/cerezler` sayfasında.
 
 ## Canlıya çıkmadan önce yapılacaklar
@@ -198,8 +202,8 @@ Yükleme `POST /api/verification` üzerinden tek bir istekte tamamlanır; belge 
 Bu liste operatörün (veri sorumlusunun) yapması gerekenlerdir. Kod bunların bir kısmını çözemez.
 
 1. **Yurt dışı aktarım riski (OpenAI, ABD):** ABD için KVKK kapsamında yeterlilik kararı yoktur. 2024 değişikliğinden sonra açık rıza yalnız arızi aktarımlar için geçerlidir; her kayıtta tekrarlanan bir aktarım arızi sayılmayabilir. Uygun güvence olarak Kurul'un standart sözleşmesi imzalanıp 5 iş günü içinde Kurum'a bildirilmelidir; OpenAI'nin veri işleme sözleşmesi (DPA) ve API verisini eğitimde kullanmama taahhüdü bu süreci kolaylaştırır ama tek başına yetmez. Tasarım riski maskeleme ile azaltır; gönderilen metin takma adlı (pseudonymous) veridir. **Canlıya çıkmadan önce KVKK avukatının görüşü alınmalıdır.** Sağlayıcı değişirse `AI_PROVIDER` ve `AI_CONSENT_MIN_VERSION` güncellenir; eski rızalar otomatik olarak geçersiz sayılır ve kullanıcıdan yeniden rıza istenir.
-2. Veri sorumlusu bilgilerini `src/config/legal.ts` içinde doldurun: unvan, açık adres, e-posta (KVKK başvurularının geleceği, posta alabilen gerçek bir adres), KEP adresi, barındırma ülkesi, VERBİS kayıt numarası (varsa). Köşeli parantezli zorunlu bir alan kaldıkça yasal sayfalarda şablon uyarısı görünür. VERBİS kayıt yükümlülüğünü değerlendirin.
-3. Türkiye'de barındırmayı tercih edin; böylece ek bir yurt dışı aktarımı doğmaz.
+2. Veri sorumlusu bilgilerini `src/config/legal.ts` içinde doldurun: unvan, açık adres, e-posta (KVKK başvurularının geleceği, posta alabilen gerçek bir adres), KEP adresi, barındırma için aktarım dayanağı (`hostingTransferBasis`), VERBİS kayıt numarası (varsa). Köşeli parantezli zorunlu bir alan kaldıkça yasal sayfalarda şablon uyarısı görünür. VERBİS kayıt yükümlülüğünü değerlendirin.
+3. **Sunucunun bulunduğu ülke:** Canlı sunucu Oracle Cloud'un Frankfurt bölgesindedir (Almanya); `legal.ts` bunu olgu olarak yazar ve gizlilik, aydınlatma ve kayıt sayfaları bütün verilerin orada saklandığını söyler. Bu, platformdaki bütün kişisel verilerin yurt dışına aktarılması demektir (KVKK m.9). İki yol vardır: (a) Türkiye'de bir sunucuya taşımak (o zaman `hostingCountry` "Türkiye" yapılır ve yurt dışı barındırma cümleleri kendiliğinden kalkar), ya da (b) avukatla aktarım dayanağını belirleyip (Kurul'un yeterlilik kararı yoksa ör. standart sözleşme ve 5 iş günü içinde Kurum'a bildirim) `hostingTransferBasis` alanına yazmak.
 4. 5651 sayılı Kanun kapsamındaki yükümlülükleri (yer sağlayıcılık, giriş kaydı süreleri) hukuken teyit edin.
 5. Yasal metinler şablondur. Avukat onayıyla yayımlayın ve metin değişince `LEGAL_VERSION` değerini artırın.
 6. Üretimde `NODE_ENV=production` kullanın; `VERIFIER_PROVIDER=mock` kullanılmaz. **Üretimde tohum (`npm run seed`) çalıştırmayın:** tohum yalnız geliştirme içindir, tüm tabloları (kullanıcılar, projeler, mesajlar, rıza ve denetim kayıtları) siler ve parolası `.env.example`'da yayımlanmış demo hesapları açar. Editör hesabını şöyle açın: sunucuda `npm run editor -- <e-posta>` çalıştırın. Komut öğrenci hesabından ayrı, tek bir editör hesabı açar (ikinci editörü reddeder; `--replace` eskisini silip yenisini açar), parola yazdırmaz; yalnız 30 dakika geçerli, tek kullanımlık bir parola belirleme bağlantısı yazdırır. Öğrenci hesabının e-postasıyla editör açılmaz.

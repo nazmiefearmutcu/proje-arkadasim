@@ -48,10 +48,43 @@ editör hesabı silinir). Parolayı unutursan aynı komutu aynı e-postayla yeni
 
 ## Güncelleme, yedek, kayıtlar
 
-- Güncelleme: `bash ~/proje-arkadasim/deploy/oracle-setup.sh`
+- Güncelleme: `bash ~/proje-arkadasim/deploy/oracle-setup.sh` (önce yedek alır, sonra derler; eski imajları
+  ve 3 GB'ı aşan derleme önbelleğini temizler).
 - Kayıtlar: `cd ~/proje-arkadasim && sudo docker compose --env-file .env.production logs -f app`
-- Veritabanı yedeği:
-  `sudo docker compose --env-file .env.production cp app:/data/prod.db ./yedek-$(date +%F).db`
+- Uygulama kapsayıcıda root değil, ayrıcalıksız `node` kullanıcısıyla (uid 1000) çalışır.
+
+### Yedekler
+
+Kurulum betiği her gece 03:30'da (Türkiye saati) ve her güncellemeden önce `deploy/backup.sh` çalıştırır:
+
+- `prod-<tarih>.db.gz`: veritabanının tutarlı kopyası (SQLite `.backup`, bütünlük denetimiyle).
+- `storage-<tarih>.tar.gz`: profil fotoğrafları ve proje görselleri.
+
+Yedekler `/var/backups/proje-arkadasim` içinde, yalnız root'un okuyabileceği şekilde durur. 14 günden eskileri
+silinir. Elle yedek: `sudo bash ~/proje-arkadasim/deploy/backup.sh`. Kayıt: `/var/log/proje-arkadasim-backup.log`.
+
+Bu yedekler aynı VM üzerindedir: yanlış silme ya da bozuk güncellemeye karşı korur, VM'in kaybına karşı
+korumaz. Ara sıra bir kopyayı kendi bilgisayarına al:
+
+```bash
+# VM'de: yedeği ubuntu kullanıcısının okuyabileceği yere kopyala
+sudo cp /var/backups/proje-arkadasim/prod-<tarih>.db.gz ~ && sudo chown ubuntu ~/prod-<tarih>.db.gz
+# Kendi bilgisayarında
+scp ubuntu@<IP>:prod-<tarih>.db.gz .
+```
+
+Geri yükleme (örnek: veritabanı):
+
+```bash
+cd ~/proje-arkadasim
+sudo docker compose --env-file .env.production stop app
+D=$(sudo docker volume inspect proje-arkadasim_app-data -f '{{.Mountpoint}}')
+sudo sh -c "gunzip -c /var/backups/proje-arkadasim/prod-<tarih>.db.gz > $D/prod.db && chown 1000:1000 $D/prod.db"
+sudo docker compose --env-file .env.production start app
+```
+
+Yüklenen dosyalar için: `S=$(sudo docker volume inspect proje-arkadasim_app-storage -f '{{.Mountpoint}}')`,
+sonra `sudo tar -xzf /var/backups/proje-arkadasim/storage-<tarih>.tar.gz -C $S && sudo chown -R 1000:1000 $S`.
 
 Canlıya çıkmadan önce README'deki KVKK kontrol listesini tamamla (veri sorumlusu bilgileri, avukat görüşü,
-OpenAI ile standart sözleşme).
+OpenAI ile standart sözleşme, sunucunun bulunduğu ülkeye aktarımın dayanağı).

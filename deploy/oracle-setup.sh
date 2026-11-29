@@ -11,9 +11,18 @@ echo "==> Paketler (Docker, git)"
 # Etkileşimsiz kurulum: iptables-persistent "kuralları kaydet?" sorusu betiği bekletmesin.
 APT="sudo DEBIAN_FRONTEND=noninteractive apt-get"
 $APT update -y
-$APT install -y docker.io docker-compose-v2 git openssl iptables-persistent || \
-  $APT install -y docker.io docker-compose-plugin git openssl iptables-persistent
+$APT install -y docker.io docker-compose-v2 git openssl sqlite3 iptables-persistent || \
+  $APT install -y docker.io docker-compose-plugin git openssl sqlite3 iptables-persistent
 sudo systemctl enable --now docker
+
+echo "==> SSH: yalnız anahtarla giriş, root girişi kapalı"
+# sshd her ayar için ilk okuduğu değeri kullanır; 10- öneki bu dosyayı bulut imajının ayarlarından önce okutur.
+SSHD_DROPIN=/etc/ssh/sshd_config.d/10-proje-arkadasim.conf
+if [ ! -f "$SSHD_DROPIN" ]; then
+  printf 'PasswordAuthentication no\nKbdInteractiveAuthentication no\nPermitRootLogin no\n' | sudo tee "$SSHD_DROPIN" >/dev/null
+  # Ayar dosyası geçersizse geri alınır; bağlantıyı kesecek bir ayar bırakılmaz.
+  if sudo sshd -t; then sudo systemctl reload ssh 2>/dev/null || true; else sudo rm -f "$SSHD_DROPIN"; fi
+fi
 
 echo "==> Takas alanı (küçük VM'lerde derleme belleği için 2 GB)"
 if ! swapon --show | grep -q /swapfile; then
@@ -65,8 +74,36 @@ CONF
   echo "Ayarlar $DIR/$ENV_FILE dosyasına yazıldı (yalnız sen okuyabilirsin)."
 fi
 
-echo "==> Derleme ve başlatma (ilk seferde birkaç dakika sürer)"
-sudo docker compose --env-file "$ENV_FILE" up -d --build
+echo "==> Güncelleme öncesi yedek"
+# Yeni sürüm açılışta veritabanı göçü uygulayabilir; önce mevcut veri yedeklenir.
+if sudo docker volume inspect proje-arkadasim_app-data >/dev/null 2>&1; then
+  sudo bash "$DIR/deploy/backup.sh"
+fi
+
+echo "==> Derleme (ilk seferde birkaç dakika sürer)"
+sudo docker compose --env-file "$ENV_FILE" build
+
+echo "==> Veri klasörlerinin sahipliği"
+# Uygulama root değil, imajdaki "node" kullanıcısıyla çalışır. Eski kurulumlarda root'a ait kalan
+# veritabanı ve yükleme birimleri ona devredilir (her seferinde çalışır, zararsızdır).
+sudo docker compose --env-file "$ENV_FILE" run --rm --no-deps --user root app \
+  chown -R node:node /data /app/storage
+
+echo "==> Başlatma"
+sudo docker compose --env-file "$ENV_FILE" up -d
+
+echo "==> Günlük yedek (her gece 03:30 Türkiye saati, son 14 gün)"
+# Sunucu saati UTC'dir (Oracle imajları); 00:30 UTC = 03:30 Türkiye.
+sudo tee /etc/cron.d/proje-arkadasim-backup >/dev/null <<CRON
+SHELL=/bin/bash
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+30 0 * * * root bash $DIR/deploy/backup.sh >> /var/log/proje-arkadasim-backup.log 2>&1
+CRON
+
+echo "==> Eski imajlar ve derleme önbelleği temizleniyor"
+# Her derleme yeni bir imaj ve önbellek bırakır; temizlenmezse disk birkaç güncellemede dolar.
+sudo docker image prune -f >/dev/null
+sudo docker builder prune -f --keep-storage 3GB >/dev/null
 
 SITE_NOW="$(grep '^SITE_ADDRESS=' "$ENV_FILE" | cut -d= -f2-)"
 echo
@@ -74,3 +111,4 @@ echo "Hazır: https://${SITE_NOW}  (HTTPS sertifikası ilk istekte birkaç saniy
 echo "Editör hesabı (tek hesap, parola belirleme bağlantısı yazdırır):"
 echo "  cd $DIR && sudo docker compose --env-file $ENV_FILE exec app npm run editor -- <e-posta>"
 echo "Güncelleme: bash $DIR/deploy/oracle-setup.sh"
+echo "Yedekler: /var/backups/proje-arkadasim (geri yükleme: deploy/ORACLE.md)"

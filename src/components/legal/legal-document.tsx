@@ -3,7 +3,7 @@ import { LEGAL_VERSION, hasLegalPlaceholders } from "@/config/legal";
 import { PageHeader } from "@/components/ui/page-header";
 
 /**
- * Zorunlu operatör bilgilerinden biri (unvan, adres, e-posta, KEP, barındırma ülkesi) hâlâ köşeli
+ * Zorunlu operatör bilgilerinden biri (unvan, adres, e-posta, KEP, barındırma ülkesi, aktarım dayanağı) hâlâ köşeli
  * parantez içindeyse (şablon) uyarı gösterir. Yalnız biri doldurulunca uyarı kaybolmaz.
  */
 export function DraftNotice() {

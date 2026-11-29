@@ -5,7 +5,7 @@ import { startTransition, useActionState, useState, type FormEvent, type ReactNo
 import { registerAction } from "@/lib/auth/register-action";
 import { registerAccountSchema } from "@/lib/auth/schemas";
 import { zodFieldErrors, type ActionResult } from "@/lib/action-result";
-import { AI_CONSENT_STATEMENT, AI_PROVIDER } from "@/config/legal";
+import { AI_CONSENT_STATEMENT, AI_PROVIDER, LEGAL } from "@/config/legal";
 import { AiConsentTextLink } from "@/components/legal/ai-consent-link";
 import { Button, buttonClasses } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -263,8 +263,11 @@ export function RegisterForm({ aiReview = false }: { aiReview?: boolean }) {
               <li>
                 Ad, soyad, e-posta, kullanıcı adın ve belgenden çıkarılan eğitim bilgilerin işlenir.
               </li>
+              <li>
+                Verilerin {LEGAL.hostingProvider} sunucularında saklanır (konum: {LEGAL.hostingCountry}).
+              </li>
               <li>Belge dosyası hiçbir zaman saklanmaz; yalnızca bellekte, saniyeler içinde işlenir.</li>
-              <li>Belge metni yurt dışına yalnızca maskelenmiş hâlde ve yalnızca açık rızanla gider.</li>
+              <li>Belge metni yapay zeka sağlayıcısına yalnızca maskelenmiş hâlde ve yalnızca açık rızanla gider.</li>
               <li>Haklarını ayarlar sayfasından ve KVKK başvurusuyla kullanabilirsin.</li>
             </ul>
             <div className="flex flex-wrap gap-x-5 gap-y-1">
@@ -333,7 +336,7 @@ export function RegisterForm({ aiReview = false }: { aiReview?: boolean }) {
                 ama ortadan kaldırmaz; gönderilen metin takma adlı veridir.
               </Explanation>
               <Explanation>
-                İşaretlemezsen belgen yurt dışına çıkmaz; ekibimiz en geç 24 saat içinde inceler.
+                İşaretlemezsen belgen yapay zeka sağlayıcısına gönderilmez; ekibimiz en geç 24 saat içinde inceler.
               </Explanation>
               <Explanation>
                 Bu rıza isteğe bağlıdır, hizmet şartı değildir. Ayarlar sayfasındaki Gizlilik ve KVKK bölümünden

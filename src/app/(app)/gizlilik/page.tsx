@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { LEGAL } from "@/config/legal";
+import { HOSTED_ABROAD, LEGAL } from "@/config/legal";
 import { LegalDocument, LegalList, LegalSection } from "@/components/legal/legal-document";
 
 export const metadata = { title: "Gizlilik politikası" };
@@ -36,7 +36,15 @@ export default function Page() {
       </LegalSection>
 
       <LegalSection title="Verilerin nerede tutulur">
-        <p>Verilerin {LEGAL.hostingCountry} içinde barındırılır. Yurt dışına yalnızca açık rızan varsa ve yalnızca maskelenmiş belge metni aktarılır.</p>
+        <p>
+          Verilerin {LEGAL.hostingProvider} altyapısındaki sunucularda barındırılır (konum: {LEGAL.hostingCountry}).
+          {HOSTED_ABROAD &&
+            " Bu, platformda tuttuğumuz bütün kişisel verilerin yurt dışında saklandığı anlamına gelir; aktarımın dayanağı aydınlatma metninde yazılıdır."}
+        </p>
+        <p>
+          Belge doğrulamasında yapay zeka sağlayıcısına yalnızca açık rızan varsa ve yalnızca maskelenmiş belge metni
+          gönderilir.
+        </p>
       </LegalSection>
 
       <LegalSection title="Çerezler">

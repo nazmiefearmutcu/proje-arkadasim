@@ -14,12 +14,20 @@ FROM deps AS build
 COPY . .
 # Derleme sırasında veritabanına bağlanılmaz; Prisma yalnız geçerli bir adres ister.
 ENV DATABASE_URL="file:/tmp/build.db" NODE_ENV=production NEXT_TELEMETRY_DISABLED=1
-RUN npm run build
+# Derleme önbelleği ve geliştirme paketleri (derleyici, test, lint) çalışma imajına taşınmaz.
+RUN npm run build \
+  && rm -rf .next/cache \
+  && npm prune --omit=dev
 
 FROM base AS run
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000
 COPY --from=build /app ./
-RUN mkdir -p /data /app/storage
+# Uygulama, imajdaki ayrıcalıksız "node" kullanıcısıyla çalışır. Kod root'a ait kalır (uygulama kendi
+# dosyalarını değiştiremez); yazabildiği yerler yalnız veritabanı, yüklemeler ve Next önbelleğidir.
+# Eski kurulumlarda birimler root'a aitse deploy/oracle-setup.sh sahipliği bir kez düzeltir.
+RUN mkdir -p /data /app/storage /app/.next/cache \
+  && chown -R node:node /data /app/storage /app/.next/cache
+USER node
 EXPOSE 3000
 # Açılışta bekleyen göçleri uygular, sonra sunucuyu başlatır.
 CMD ["sh", "-c", "npx prisma migrate deploy && npm run start"]

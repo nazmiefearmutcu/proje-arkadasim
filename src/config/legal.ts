@@ -3,7 +3,8 @@
 // ve yasal metinler avukat onayıyla yayımlanmalıdır.
 
 // Aydınlatma metni ve rıza metinlerinin sürümü. Metin değişince artırılır.
-export const LEGAL_VERSION = "2026-11-09";
+// 2026-11-29: sunucunun bulunduğu ülke ve bu ülkeye aktarım aydınlatma metnine eklendi.
+export const LEGAL_VERSION = "2026-11-29";
 
 export const LEGAL = {
   // [Veri sorumlusu unvanı]: operatör doldurur.
@@ -17,13 +18,28 @@ export const LEGAL = {
   kep: "[KEP adresi]",
   // [VERBİS kayıt no — varsa]: operatör doldurur.
   verbisNo: "[VERBİS kayıt no — varsa]",
-  // [Barındırma ülkesi]: operatör doldurur (ör. "Türkiye"). Gizlilik sayfasında olgu olarak yazılır;
-  // sunucunun gerçekte bulunduğu ülke olmalıdır.
-  hostingCountry: "[Barındırma ülkesi]",
+  // Sunucunun gerçekte bulunduğu ülke ve altyapı (gizlilik ve aydınlatma metninde olgu olarak yazılır).
+  // Canlı sunucu Oracle Cloud'un Frankfurt bölgesinde (eu-frankfurt-1). Sunucu taşınırsa bu iki alan
+  // ve aşağıdaki aktarım dayanağı birlikte güncellenir.
+  hostingCountry: "Almanya",
+  hostingProvider: "Oracle Cloud Infrastructure (Frankfurt bölgesi)",
+  // [Aktarım dayanağı]: operatör, hukuk danışmanıyla doldurur. Sunucu yurt dışındaysa platformdaki bütün
+  // kişisel veriler o ülkeye aktarılmış olur (KVKK m.9); aydınlatma metni bu aktarımın dayanağını yazar.
+  hostingTransferBasis: "[Barındırma için yurt dışına aktarımın hukuki dayanağı]",
 } as const;
 
+/** Sunucu Türkiye dışındaysa true: metinler bütün verilerin yurt dışında barındırıldığını açıkça söyler. */
+export const HOSTED_ABROAD = LEGAL.hostingCountry.trim() !== "Türkiye";
+
 // Yayından önce doldurulması zorunlu alanlar (spec §6.3). VERBİS numarası "varsa" olduğu için yoktur.
-const REQUIRED_OPERATOR_FIELDS = ["controllerName", "address", "email", "kep", "hostingCountry"] as const;
+const REQUIRED_OPERATOR_FIELDS = [
+  "controllerName",
+  "address",
+  "email",
+  "kep",
+  "hostingCountry",
+  "hostingTransferBasis",
+] as const;
 
 type OperatorFields = Record<(typeof REQUIRED_OPERATOR_FIELDS)[number], string>;
 

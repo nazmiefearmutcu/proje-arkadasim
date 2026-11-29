@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AI_CONSENT_STATEMENT, LEGAL, hasLegalPlaceholders } from "./legal";
+import { AI_CONSENT_STATEMENT, HOSTED_ABROAD, LEGAL, hasLegalPlaceholders } from "./legal";
 
 const FILLED = {
   controllerName: "Örnek Teknoloji A.Ş.",
@@ -7,6 +7,7 @@ const FILLED = {
   email: "kvkk@ornek.com.tr",
   kep: "ornek@hs01.kep.tr",
   hostingCountry: "Türkiye",
+  hostingTransferBasis: "Örnek dayanak",
 };
 
 describe("hasLegalPlaceholders", () => {
@@ -15,21 +16,29 @@ describe("hasLegalPlaceholders", () => {
     expect(hasLegalPlaceholders(LEGAL)).toBe(true);
   });
 
-  it("e-posta ve barındırma ülkesi de operatör alanıdır, gerçekçi görünen örnek değer içermez", () => {
+  it("e-posta ve aktarım dayanağı operatör alanıdır, gerçekçi görünen örnek değer içermez", () => {
     expect(LEGAL.email.startsWith("[")).toBe(true);
-    expect(LEGAL.hostingCountry.startsWith("[")).toBe(true);
+    expect(LEGAL.hostingTransferBasis.startsWith("[")).toBe(true);
   });
 
   it("tüm zorunlu alanlar doluysa false döner", () => {
     expect(hasLegalPlaceholders(FILLED)).toBe(false);
   });
 
-  it.each(["controllerName", "address", "email", "kep", "hostingCountry"] as const)(
+  it.each(["controllerName", "address", "email", "kep", "hostingCountry", "hostingTransferBasis"] as const)(
     "yalnız %s şablon kaldıysa yine true döner",
     (key) => {
       expect(hasLegalPlaceholders({ ...FILLED, [key]: `[${key}]` })).toBe(true);
     },
   );
+});
+
+describe("barındırma bilgisi", () => {
+  it("canlı sunucunun ülkesini yazar; Türkiye dışında olduğu için metinler yurt dışı barındırmayı söyler", () => {
+    expect(LEGAL.hostingCountry).toBe("Almanya");
+    expect(LEGAL.hostingProvider).toContain("Oracle");
+    expect(HOSTED_ABROAD).toBe(true);
+  });
 });
 
 describe("AI_CONSENT_STATEMENT", () => {
