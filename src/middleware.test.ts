@@ -58,6 +58,19 @@ describe("middleware kayan oturum yenilemesi", () => {
     expect(response.cookies.get(SESSION_COOKIE)).toBeUndefined();
   });
 
+  it("her yanıta yeni nonce'lu CSP koyar ve aynı politikayı Next.js'e istek başlığıyla iletir", async () => {
+    const first = await middleware(request());
+    const second = await middleware(request());
+    const csp = first.headers.get("content-security-policy") ?? "";
+
+    expect(csp).toMatch(/script-src 'self' 'nonce-[A-Za-z0-9+/=]+' 'strict-dynamic'/);
+    expect(csp).toContain("frame-ancestors 'none'");
+    expect(second.headers.get("content-security-policy")).not.toBe(csp);
+    // NextResponse.next({ request: { headers } }) değiştirilen istek başlığını bu iki başlıkla taşır.
+    expect(first.headers.get("x-middleware-override-headers")).toContain("content-security-policy");
+    expect(first.headers.get("x-middleware-request-content-security-policy")).toBe(csp);
+  });
+
   it("veritabanı hatasında isteği bozmaz ve çerezi değiştirmez", async () => {
     mocks.renewSessionByToken.mockRejectedValue(new Error("db down"));
 
@@ -91,7 +104,13 @@ describe("middleware eşleştiricisi", () => {
   });
 
   it("statik dosyalarda ve uygulama simgesinde çalışmaz", () => {
-    for (const pathname of ["/_next/static/chunks/app.js", "/_next/image", "/favicon.ico", "/icon.svg"]) {
+    for (const pathname of ["/_next/static/chunks/app.js", "/_next/image", "/favicon.ico", "/icon.svg", "/icon.png", "/apple-icon.png"]) {
+      expect(matches(pathname), pathname).toBe(false);
+    }
+  });
+
+  it("paylaşım görseli, manifest, robots ve site haritasında çalışmaz", () => {
+    for (const pathname of ["/opengraph-image.png", "/manifest.webmanifest", "/robots.txt", "/sitemap.xml"]) {
       expect(matches(pathname), pathname).toBe(false);
     }
   });

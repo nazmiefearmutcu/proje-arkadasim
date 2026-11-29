@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { LIMITS, clientIp, loginKey, rateLimit } from "./rate-limit";
+import { LIMITS, clientIp, loginIpFailureKey, loginKey, peekRateLimit, rateLimit } from "./rate-limit";
 
 const requestHeaders = vi.hoisted(() => ({ current: new Headers() }));
 
@@ -42,6 +42,28 @@ describe("rateLimit", () => {
     expect(rateLimit("test:a", 1, 60_000).ok).toBe(true);
     expect(rateLimit("test:b", 1, 60_000).ok).toBe(true);
     expect(rateLimit("test:a", 1, 60_000).ok).toBe(false);
+  });
+
+  it("peekRateLimit sayacı artırmaz; sınır dolunca engel bildirir, pencere bitince açılır", () => {
+    const key = "test:bak";
+    for (let i = 0; i < 5; i += 1) expect(peekRateLimit(key, 2).ok).toBe(true);
+    expect(rateLimit(key, 2, 1_000).ok).toBe(true);
+    expect(peekRateLimit(key, 2).ok).toBe(true);
+    expect(rateLimit(key, 2, 1_000).ok).toBe(true);
+
+    const blocked = peekRateLimit(key, 2);
+    expect(blocked.ok).toBe(false);
+    expect(blocked.retryAfterSec).toBeGreaterThan(0);
+
+    vi.advanceTimersByTime(1_001);
+    expect(peekRateLimit(key, 2).ok).toBe(true);
+  });
+});
+
+describe("loginIpFailureKey", () => {
+  it("e-postadan bağımsızdır ve giriş anahtarıyla çakışmaz", () => {
+    expect(loginIpFailureKey("203.0.113.9")).toBe(loginIpFailureKey("203.0.113.9"));
+    expect(loginIpFailureKey("203.0.113.9")).not.toBe(loginKey("203.0.113.9", ""));
   });
 });
 

@@ -1,5 +1,6 @@
 import { getCurrentUser } from "@/lib/auth/guards";
 import { assertSameOrigin } from "@/lib/origin";
+import { LIMITS, rateLimit } from "@/lib/rate-limit";
 import { discardPendingImage, uploadPendingImage } from "@/lib/project-images/service";
 import { PROJECT_IMAGE_MAX_BYTES, ProjectImageError } from "@/lib/project-images/storage";
 
@@ -24,6 +25,12 @@ export async function POST(req: Request): Promise<Response> {
   const user = await getCurrentUser();
   if (!user) return errorResponse("Görsel yüklemek için giriş yapmalısın.", 401);
   if (user.verificationStatus !== "VERIFIED") return errorResponse("Görsel yüklemek için belgeni doğrulaman gerekiyor.", 403);
+
+  const [uploadLimit, uploadWindowMs] = LIMITS.projectImageUpload;
+  const limited = rateLimit(`upload:project-image:${user.id}`, uploadLimit, uploadWindowMs);
+  if (!limited.ok) {
+    return errorResponse(`Çok fazla yükleme yaptın. ${Math.ceil(limited.retryAfterSec / 60)} dakika sonra tekrar dene.`, 429);
+  }
 
   let form: FormData;
   try {

@@ -1,10 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/lib/db";
+import { LIMITS } from "@/lib/rate-limit";
 import { createUser, resetDb } from "../../../tests/helpers/db";
 import { loginAction } from "./login-action";
 import { hashPassword } from "./password";
 
 const jar = vi.hoisted(() => new Map<string, string>());
+const forwardedFor = vi.hoisted(() => ({ value: null as string | null }));
 
 vi.mock("next/headers", () => ({
   cookies: async () => ({
@@ -19,7 +21,10 @@ vi.mock("next/headers", () => ({
       jar.delete(name);
     },
   }),
-  headers: async () => ({ get: (name: string) => (name === "user-agent" ? "vitest-agent" : null) }),
+  headers: async () => ({
+    get: (name: string) =>
+      name === "user-agent" ? "vitest-agent" : name === "x-forwarded-for" ? forwardedFor.value : null,
+  }),
 }));
 
 vi.mock("next/navigation", () => ({
@@ -67,7 +72,37 @@ describe("loginAction", () => {
   beforeEach(async () => {
     await resetDb();
     jar.clear();
+    forwardedFor.value = null;
+    vi.unstubAllEnvs();
     (globalThis as unknown as { __rateLimitEntries?: Map<string, unknown> }).__rateLimitEntries?.clear();
+  });
+
+  it("aynı IP'den farklı hesaplara 40 başarısız denemeden sonra o IP'yi durdurur; başka IP etkilenmez", async () => {
+    vi.stubEnv("TRUST_PROXY", "true");
+    const [limit] = LIMITS.loginIpFailures;
+    const target = await accountWith({ verificationStatus: "VERIFIED" });
+
+    forwardedFor.value = "203.0.113.50";
+    for (let attempt = 0; attempt < limit; attempt += 1) {
+      const result = await loginAction(null, formFor(`deneme-${attempt}@ornek.test`, "Yanlis2026pw"));
+      expect(result).toEqual({ ok: false, error: GENERIC });
+    }
+
+    const blocked = await loginAction(null, formFor(target.email, PASSWORD, "/projeler"));
+    expect(blocked.ok === false && blocked.error).toMatch(/^Çok fazla deneme yaptın\. \d+ dakika sonra tekrar dene\.$/);
+    expect(jar.has("pa_session")).toBe(false);
+
+    forwardedFor.value = "198.51.100.7";
+    expect(await redirectTarget(loginAction(null, formFor(target.email, PASSWORD, "/projeler")))).toBe("/projeler");
+  });
+
+  it("IP bilinmiyorken (vekil ayarı kapalı) IP başına sınır uygulanmaz", async () => {
+    const [limit] = LIMITS.loginIpFailures;
+    const target = await accountWith({ verificationStatus: "VERIFIED" });
+    for (let attempt = 0; attempt < limit; attempt += 1) {
+      await loginAction(null, formFor(`yerel-${attempt}@ornek.test`, "Yanlis2026pw"));
+    }
+    expect(await redirectTarget(loginAction(null, formFor(target.email, PASSWORD, "/projeler")))).toBe("/projeler");
   });
 
   it("yanlış şifrede genel hata döner ve deneme başarısız olarak kaydedilir", async () => {

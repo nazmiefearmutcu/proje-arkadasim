@@ -4,7 +4,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { fail, zodFieldErrors, type ActionResult } from "@/lib/action-result";
-import { LIMITS, clientIp, loginKey, rateLimit } from "@/lib/rate-limit";
+import { LIMITS, clientIp, loginIpFailureKey, loginKey, peekRateLimit, rateLimit } from "@/lib/rate-limit";
 import { createSession } from "./session";
 import { safeNextPath } from "./guards";
 import { hashPassword, verifyPassword } from "./password";
@@ -46,12 +46,28 @@ export async function loginAction(
     return fail(`Çok fazla deneme yaptın. ${minutes} dakika sonra tekrar dene.`);
   }
 
+  // Aynı IP'den çok sayıda hesaba başarısız deneme. IP bilinmiyorsa ("local", vekil ayarı kapalı) tüm
+  // istekler tek kovaya düşeceği için uygulanmaz; aksi hâlde herkes birbirini kilitlerdi.
+  const ipFailureKey = ip === "local" ? null : loginIpFailureKey(ip);
+  const [ipFailureLimit, ipFailureWindowMs] = LIMITS.loginIpFailures;
+  if (ipFailureKey) {
+    const blocked = peekRateLimit(ipFailureKey, ipFailureLimit);
+    if (!blocked.ok) {
+      const minutes = Math.ceil(blocked.retryAfterSec / 60);
+      return fail(`Çok fazla deneme yaptın. ${minutes} dakika sonra tekrar dene.`);
+    }
+  }
+  const countFailure = () => {
+    if (ipFailureKey) rateLimit(ipFailureKey, ipFailureLimit, ipFailureWindowMs);
+  };
+
   const user = await db.user.findUnique({
     where: { email },
     select: { id: true, passwordHash: true, verificationStatus: true, role: true },
   });
   if (!user) {
     await verifyPassword(password, await getDummyHash());
+    countFailure();
     return fail(WRONG_CREDENTIALS);
   }
 
@@ -63,7 +79,10 @@ export async function loginAction(
     data: { userId: user.id, ip, userAgent, success: valid },
   });
 
-  if (!valid) return fail(WRONG_CREDENTIALS);
+  if (!valid) {
+    countFailure();
+    return fail(WRONG_CREDENTIALS);
+  }
 
   await createSession(user.id);
 

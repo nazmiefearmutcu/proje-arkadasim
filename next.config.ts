@@ -1,8 +1,14 @@
 import type { NextConfig } from "next";
+import { STATIC_SECURITY_HEADERS } from "./src/lib/security-headers";
 
 const nextConfig: NextConfig = {
-  /* config options here */
   serverExternalPackages: ["tesseract.js", "unpdf"],
+  // "X-Powered-By: Next.js" başlığı gönderilmez (sürüm/altyapı bilgisi sızdırmaz).
+  poweredByHeader: false,
+  // Sabit güvenlik başlıkları her yanıta eklenir; CSP her istekte yeni nonce ile middleware'de kurulur.
+  async headers() {
+    return [{ source: "/:path*", headers: [...STATIC_SECURITY_HEADERS] }];
+  },
   // Eski yönetim paneli adresleri editör paneline taşındı (spec 2026-11-27 §2).
   async redirects() {
     return [

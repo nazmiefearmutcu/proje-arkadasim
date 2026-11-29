@@ -768,6 +768,16 @@ const ACTIVE_CHAT_BODIES: Array<{ from: string; body: string }> = [
   { from: "mert.demir", body: "Olur, bu hafta sonu bakarım. Salı günü saha ziyareti planlıyoruz, katılmak ister misin?" },
 ];
 
+// Demo kullanıcının kendi sohbeti: karşılıklı takipçisi zeynep, onu bisiklet projesine davet etti.
+// Son mesaj okunmamış kalır; demo hesabında Sohbetler sekmesi dolu ve okunmamış işareti görünür.
+const DEMO_CHAT_BODIES: Array<{ from: string; body: string }> = [
+  { from: "zeynep.arslan", body: "Selam Elif! Bisiklet istasyonları projesi için sana bir davet gönderdim, gördün mü?" },
+  { from: DEMO_USERNAME, body: "Selam Zeynep, gördüm. İş geliştirme tarafında tam olarak neye ihtiyacınız var?" },
+  { from: "zeynep.arslan", body: "Belediyeye sunacağımız pilot için bir bütçe planı ve kısa bir iş modeli lazım." },
+  { from: DEMO_USERNAME, body: "Tamam, ders kitabı pazarı için hazırladığım şablonu uyarlayabilirim. Ne zamana yetişmeli?" },
+  { from: "zeynep.arslan", body: "Ay sonuna kadar yeter. Daveti kabul edersen ekip sohbetine de eklerim." },
+];
+
 const REQUEST_CHAT_BODY = {
   from: "deniz.aksoy",
   body: "Merhaba Elif, ders kitabı pazarı projene baktım. Sözleşme ve kullanım koşulları tarafında destek olabilirim.",
@@ -1195,6 +1205,37 @@ async function populate(
   });
   counts.conversations += 1;
   counts.messages += ACTIVE_CHAT_BODIES.length;
+
+  // Demo kullanıcının aktif sohbeti (elif ↔ zeynep). Son mesajdan önce okunmuş: bir okunmamış mesaj kalır.
+  const demoChatStart = now.getTime() - 70 * MINUTE;
+  const demoChatAt = (index: number) => new Date(demoChatStart + index * 6 * MINUTE);
+  const [demoA, demoB] = orderedPair(ids[DEMO_USERNAME], ids["zeynep.arslan"]);
+  const demoConversation = await tx.conversation.create({
+    data: {
+      userAId: demoA,
+      userBId: demoB,
+      initiatorId: ids["zeynep.arslan"],
+      status: "ACTIVE",
+      lastMessageAt: demoChatAt(DEMO_CHAT_BODIES.length - 1),
+    },
+    select: { id: true },
+  });
+  await tx.message.createMany({
+    data: DEMO_CHAT_BODIES.map((message, index) => ({
+      conversationId: demoConversation.id,
+      senderId: ids[message.from],
+      body: message.body,
+      createdAt: demoChatAt(index),
+    })),
+  });
+  await tx.conversationRead.createMany({
+    data: [
+      { conversationId: demoConversation.id, userId: ids["zeynep.arslan"], lastReadAt: demoChatAt(DEMO_CHAT_BODIES.length - 1) },
+      { conversationId: demoConversation.id, userId: ids[DEMO_USERNAME], lastReadAt: demoChatAt(DEMO_CHAT_BODIES.length - 2) },
+    ],
+  });
+  counts.conversations += 1;
+  counts.messages += DEMO_CHAT_BODIES.length;
 
   // Mesaj isteği: deniz (takip etmiyor) demo kullanıcıya ilk mesajı gönderdi.
   const [requestA, requestB] = orderedPair(ids["deniz.aksoy"], ids[DEMO_USERNAME]);

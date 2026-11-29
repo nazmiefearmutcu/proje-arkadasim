@@ -1,5 +1,12 @@
 import Link from "next/link";
-import { ChatScreen, ClosingScreen, LandingHero, StripScreen, VerifiedScreen } from "@/components/landing/landing-sections";
+import {
+  ChatScreen,
+  ClosingScreen,
+  LandingFooter,
+  LandingHero,
+  StripScreen,
+  VerifiedScreen,
+} from "@/components/landing/landing-sections";
 import { ProjectCard } from "@/components/common/project-card";
 import { UserRow } from "@/components/common/user-row";
 import { FollowButton } from "@/components/social/follow-button";
@@ -179,6 +186,7 @@ function Landing({
       <VerifiedScreen />
       <ChatScreen />
       <ClosingScreen signedIn={signedIn} />
+      <LandingFooter />
     </div>
   );
 }

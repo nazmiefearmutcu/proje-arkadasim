@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { SESSION_COOKIE, sessionCookieOptions } from "@/lib/auth/cookie";
 import { renewSessionByToken } from "@/lib/auth/renew";
+import { contentSecurityPolicy, createNonce } from "@/lib/security-headers";
 
 // Kayan oturum yenilemesi veritabanı erişir; bu yüzden Node çalışma zamanında çalışır. Çerez
 // yalnızca middleware (ve Server Action / Route Handler) yanıtında yazılabildiği için sayfa
@@ -8,16 +9,25 @@ import { renewSessionByToken } from "@/lib/auth/renew";
 export const runtime = "nodejs";
 
 export const config = {
-  // Statik dosyalar, uygulama simgesi ve iki rota hariç her istek:
+  // Statik dosyalar, uygulama simgeleri, paylaşım görseli, manifest, robots/sitemap ve iki rota hariç her istek:
   // - /api/verification: Node middleware'i gövdeyi kopyalar ve varsayılan 10 MB sınırında keser; bu,
   //   MAX_DOCUMENT_BYTES'a eşit olduğu için sınıra yakın belgeler bozuk multipart'a dönüşürdü.
   // - /api/avatar, /api/project-images: herkese açık, önbelleğe alınan yanıtlara Set-Cookie eklenmemeli.
   // İki rota da oturumu kendisi okur (getCurrentUser).
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|icon.svg|api/avatar|api/project-images|api/verification).*)"],
+  matcher: [
+    "/((?!_next/static|_next/image|favicon.ico|icon.svg|icon.png|apple-icon.png|opengraph-image|manifest.webmanifest|robots.txt|sitemap.xml|api/avatar|api/project-images|api/verification).*)",
+  ],
 };
 
 export async function middleware(req: NextRequest): Promise<NextResponse> {
-  const response = NextResponse.next();
+  // İçerik güvenlik politikası: her istekte yeni nonce. Next.js nonce'u istek başlığındaki CSP'den okuyup
+  // kendi betiklerine ekler; tarayıcı yanıt başlığındaki CSP'yi uygular.
+  const csp = contentSecurityPolicy(createNonce(), { dev: process.env.NODE_ENV !== "production" });
+  const requestHeaders = new Headers(req.headers);
+  requestHeaders.set("Content-Security-Policy", csp);
+  const response = NextResponse.next({ request: { headers: requestHeaders } });
+  response.headers.set("Content-Security-Policy", csp);
+
   const token = req.cookies.get(SESSION_COOKIE)?.value;
   if (!token) return response;
 

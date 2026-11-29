@@ -60,9 +60,26 @@ export function rateLimit(key: string, limit: number, windowMs: number): RateLim
   return { ok: false, retryAfterSec: Math.max(1, Math.ceil((entry.resetAt - now) / 1000)) };
 }
 
+/**
+ * Sayacı artırmadan anahtarın şu an sınırda olup olmadığını söyler. Yalnız başarısız denemeleri sayan
+ * sınırlarda kullanılır: önce bakılır, sayaç ancak deneme başarısız olunca `rateLimit` ile artırılır.
+ */
+export function peekRateLimit(key: string, limit: number): RateLimitResult {
+  const now = Date.now();
+  const entry = entries().get(key);
+  if (!entry || entry.resetAt <= now || entry.count < limit) return { ok: true, retryAfterSec: 0 };
+  return { ok: false, retryAfterSec: Math.max(1, Math.ceil((entry.resetAt - now) / 1000)) };
+}
+
 /** Uygulama genelinde kullanılan hız sınırları: [istek sayısı, pencere (ms)]. */
 export const LIMITS = {
   login: [10, 15 * 60_000],
+  // Aynı IP'den farklı hesaplara başarısız giriş (parola deneme listesi saldırısı). Yalnız başarısız
+  // denemeler sayılır; kampüs ağı gibi tek IP arkasındaki çok sayıda kullanıcının başarılı girişi etkilenmez.
+  loginIpFailures: [40, 15 * 60_000],
+  // Görsel yüklemeleri (kullanıcı başına): her yükleme baytları inceler ve diske yazar.
+  avatarUpload: [20, 10 * 60_000],
+  projectImageUpload: [40, 10 * 60_000],
   register: [5, 60 * 60_000],
   message: [30, 60_000],
   passwordReset: [3, 60 * 60_000],
@@ -81,6 +98,11 @@ export const LIMITS = {
  */
 export function loginKey(ip: string, email: string): string {
   return `login:${ip}:${email.trim().toLowerCase()}`;
+}
+
+/** IP başına başarısız giriş sayacının anahtarı (e-postadan bağımsız). */
+export function loginIpFailureKey(ip: string): string {
+  return `login-fail:${ip}`;
 }
 
 /**

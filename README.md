@@ -1,5 +1,7 @@
 # ProBuddy
 
+> **Sınırları aşan ekipler.**
+
 ProBuddy (Proje arkadaşını bul), Türkiye'de üniversite okuyan veya mezun olmuş kişilerin proje paylaşıp projelere
 katılabildiği, telefonda rahat kullanılan bir web uygulamasıdır. Herkes projeleri gezebilir; proje
 paylaşmak, başvurmak, takip etmek ve mesajlaşmak için hesabın belge ile doğrulanmış olması gerekir.
@@ -16,10 +18,13 @@ dosyasına (Türkçe) bakın.
 - Proje paylaşma: kategori, aşama, çalışma şekli, şehir, etiketler ve 1–6 arası aranan rol (disiplin grubu ve kişi sayısıyla).
 - Katılma başvurusu, proje sahibi için başvuru yönetimi, davet gönderme ve kabul/ret.
 - Ana sayfada yalnızca takip edilenlerin projeleri; tanıştırma önerileri (Network).
-- Takip, engelleme, şikayet ve yönetici kuyruğu (doğrulama incelemesi, şikayetler).
+- Takip, engelleme, şikayet ve editör paneli (`/editor`: belge onayı, içerik denetimi, şikayetler).
 - Mesaj isteği akışı: takip edilmeyen birine ilk mesaj istek olarak gider, kabul edilene kadar ikinci mesaj gönderilemez.
 - Türkçe duyarsız arama (kişi ve proje), kişiye özel arama önerileri.
 - KVKK hakları: verilerini indirme (JSON), açık rızayı geri alma, hesabı kalıcı silme.
+- Yayına hazırlık: bağlantı paylaşım önizlemesi (Open Graph görseli `src/app/opengraph-image.png`), telefonda ana ekrana
+  eklenebilen web uygulaması bildirimi (`/manifest.webmanifest`), arama motorları için `/robots.txt` ve `/sitemap.xml`
+  (adresler `APP_URL` değerinden kurulur), açılış sayfasında yasal bağlantılı alt bilgi.
 
 ## Teknoloji
 
@@ -81,13 +86,14 @@ tohum çıktısında yazılmaz. Bu parolalar herkese açık olduğu için tohum 
 
 | Hesap | E-posta | Durum | Not |
 |---|---|---|---|
-| Yönetici | `admin@proje-arkadasim.local` (`SEED_ADMIN_EMAIL`) | Doğrulanmış, ADMIN | Yönetim paneli (`/admin`) |
-| Demo kullanıcı: Elif Yılmaz | `elif.yilmaz@ornek.edu.tr` | Doğrulanmış, İşletme, Ege Üniversitesi | Bildirimli ve davetli demo hesabı; açık proje sahibi |
+| Editör | `admin@proje-arkadasim.local` (`SEED_ADMIN_EMAIL`) | ADMIN (öğrenci hesabı değil) | Editör paneli (`/editor`) |
+| Demo kullanıcı: Elif Yılmaz | `elif.yilmaz@ornek.edu.tr` | Doğrulanmış, İşletme, Ege Üniversitesi | Bildirimli ve davetli demo hesabı; açık proje sahibi; bir sohbet ve bir mesaj isteği |
 | Doğrulanmış kullanıcılar | `<kullanıcı-adı>@ornek.edu.tr` (16 kişi) | Doğrulanmış | Kişi arama, takip, mesajlaşma |
 | Doğrulanmamış | `yeni.kullanici@ornek.edu.tr` | Doğrulanmadı | Doğrulama sayfasına yönlendirilir |
 | Manuel incelemede | `oguz.tuna@ornek.edu.tr` | Manuel inceleme | Yönetici kuyruğunda görünür |
 
-Tohum ayrıca 12 proje, bekleyen katılma başvuruları ve davetler, bir aktif sohbet, bir mesaj isteği ve açık bir şikayet üretir.
+Tohum ayrıca 12 proje, bekleyen katılma başvuruları ve davetler, iki aktif sohbet (biri demo kullanıcıda, son mesajı
+okunmamış), bir mesaj isteği ve açık bir şikayet üretir.
 
 ## Ortam değişkenleri
 
@@ -159,6 +165,32 @@ Yükleme `POST /api/verification` üzerinden tek bir istekte tamamlanır; belge 
 - Saklama ve imha: `npm run purge` (ve uygulama içi tetikleme) süresi geçmiş maskeli metinleri, oturumları, şifre sıfırlama jetonlarını ve giriş kayıtlarını temizler.
 - İlgili kişi hakları: veriler JSON olarak indirilebilir, rıza geri alınabilir, hesap kalıcı olarak silinebilir (kayıtlara bağlı veriler cascade ile silinir; denetim kayıtları ve şikayetler kalır, kullanıcı alanları boşalır).
 - Güvenlik: scrypt şifre özeti, httpOnly ve SameSite=Lax oturum çerezi (üretimde Secure), oturum jetonunun veritabanında SHA-256 özeti, değişiklik isteklerinde Origin kontrolü, hız sınırları, yönetici eylemleri için denetim kaydı (`AdminAuditLog`). Belge içeriği ve maskeli metin hiçbir zaman loglanmaz.
+
+## Güvenlik önlemleri
+
+- **Tarayıcı başlıkları:** Her sayfada istek başına yeni nonce'lu İçerik Güvenlik Politikası (CSP, `src/middleware.ts`):
+  yalnız nonce taşıyan betikler çalışır, dışarıdan betik, eklenti (`object`), çerçeve ve başka siteye form gönderimi
+  kapalıdır; site başka bir sitede çerçeve içine alınamaz (`frame-ancestors 'none'`, `X-Frame-Options: DENY`).
+  Ayrıca HSTS, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, `Permissions-Policy` (kamera, mikrofon, konum
+  kapalı) ve `Cross-Origin-Opener-Policy` gönderilir; `X-Powered-By` gönderilmez (`src/lib/security-headers.ts`,
+  `next.config.ts`). Nonce yalnız istek anında eklenebildiği için bütün sayfalar istek anında çizilir.
+- **Kimlik doğrulama:** Giriş IP + e-posta başına 15 dakikada 10 deneme; ayrıca aynı IP'den farklı hesaplara 15
+  dakikada 40 başarısız deneme (parola listesi saldırısı). IP başına sınır yalnız `TRUST_PROXY=true` iken (gerçek
+  IP biliniyorken) uygulanır ve yalnız başarısız denemeleri sayar; kampüs ağı gibi tek IP arkasındaki kullanıcılar
+  başarılı girişle birbirini kilitlemez. Hatalı girişte hesabın varlığı sızmaz (aynı mesaj, aynı süre).
+- **Yetki:** Her sunucu eylemi oturumu ve sahipliği yeniden denetler (başkasının projesi, başvurusu, daveti,
+  sohbeti ya da bildirimi üzerinde işlem yapılamaz); editör eylemleri `role = ADMIN` ister ve denetim kaydına yazılır.
+- **Yüklemeler:** Dosya türü uzantıdan değil baytlardan belirlenir, EXIF konum/cihaz bilgisi silinir, dosya adları
+  rastgeledir ve yol gezinmesi engellenir. Profil fotoğrafı (10 dakikada 20) ve proje görseli (10 dakikada 40)
+  yüklemeleri kullanıcı başına sınırlıdır.
+- **Dış istekler:** e-Devlet sorgusu yalnız `turkiye.gov.tr` alan adlarına HTTPS ile gider; başka adrese
+  yönlendirme, büyük yanıt ve uzun süren istek reddedilir.
+- **Bilinen bağımlılık uyarıları:** `npm audit`, Next.js içindeki `postcss` ve Prisma CLI'daki `effect` için
+  uyarı verir. İkisi de yalnız derleme ya da komut satırında, projenin kendi dosyalarıyla çalışır; kullanıcı girdisi
+  işlemez. Düzeltme Next.js 16 ve Prisma 7'ye geçiş gerektirir (kırıcı sürüm); ayrı bir güncelleme olarak yapılmalıdır.
+- **Önerilen sunucu adımları:** VM'de yalnız 22, 80 ve 443 açık kalsın; SSH parola girişini kapatıp anahtarla
+  girin; `prod.db` yedeğini düzenli alın. Docker kapsayıcısı şu an root kullanıcıyla çalışır; root olmayan
+  kullanıcıya geçiş, mevcut veri birimlerinin sahipliğini değiştirmeyi gerektirdiği için ayrı ve denenerek yapılmalıdır.
 - Çerezler yalnız zorunlu oturum çerezidir; çerez onay bandı gerekmez. Ayrıntı `/cerezler` sayfasında.
 
 ## Canlıya çıkmadan önce yapılacaklar
@@ -198,8 +230,9 @@ Bu liste operatörün (veri sorumlusunun) yapması gerekenlerdir. Kod bunların 
 ```
 src/
   app/
-    (app)/          kabuklu sayfalar: ana sayfa, ağ, paylaş, mesajlar, projeler, profil, ara, bildirimler, ayarlar, admin
+    (app)/          kabuklu sayfalar: ana sayfa, ağ, paylaş, mesajlar, projeler, profil, ara, bildirimler, ayarlar
     (auth)/         giriş, kayıt, şifre sıfırlama
+    (editor)/       editör paneli: belgeler, içerik denetimi, şikayetler
     api/            route handler'lar: doğrulama yükleme, sayaçlar, mesaj sorgusu, dışa aktarma, avatar
   components/
     ui/             temel bileşenler (Button, Input, Card, Avatar, Sheet, Tabs, Chip ...)
