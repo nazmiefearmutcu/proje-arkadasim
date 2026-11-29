@@ -4,6 +4,10 @@
 # Tekrar çalıştırmak güvenlidir: kodu günceller, ayarları korur, yeniden derler.
 set -euo pipefail
 
+# Betiğin şu anki içeriği. Aşağıdaki git pull betiğin kendisini değiştirirse bash eski içeriği çalıştırmaya
+# devam eder (git dosyayı yenisiyle değiştirir, bash eski dosyayı okur); o yüzden yeni sürüm baştan çalıştırılır.
+SELF_SUM="$(sha256sum "$0" | cut -d' ' -f1)"
+
 REPO="https://github.com/nazmiefearmutcu/proje-arkadasim.git"
 DIR="$HOME/proje-arkadasim"
 
@@ -46,6 +50,10 @@ sudo netfilter-persistent save >/dev/null 2>&1 || true
 
 echo "==> Kod"
 if [ -d "$DIR/.git" ]; then git -C "$DIR" pull --ff-only; else git clone "$REPO" "$DIR"; fi
+if [ "$(sha256sum "$DIR/deploy/oracle-setup.sh" | cut -d' ' -f1)" != "$SELF_SUM" ] && [ -z "${PROBUDDY_SETUP_REEXEC:-}" ]; then
+  echo "==> Kurulum betiği güncellendi; yeni sürüm baştan çalıştırılıyor"
+  PROBUDDY_SETUP_REEXEC=1 exec bash "$DIR/deploy/oracle-setup.sh"
+fi
 cd "$DIR"
 
 ENV_FILE=".env.production"
