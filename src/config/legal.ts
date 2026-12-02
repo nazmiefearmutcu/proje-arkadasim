@@ -4,20 +4,22 @@
 
 // Aydınlatma metni ve rıza metinlerinin sürümü. Metin değişince artırılır.
 // 2026-11-29: sunucunun bulunduğu ülke ve bu ülkeye aktarım aydınlatma metnine eklendi.
-export const LEGAL_VERSION = "2026-11-29";
+// 2026-12-02: veri sorumlusu (gerçek kişi) yazıldı; iletişim ve başvuru ayrı iletişim sayfasına taşındı.
+export const LEGAL_VERSION = "2026-12-02";
 
 export const LEGAL = {
-  // [Veri sorumlusu unvanı]: operatör doldurur.
-  controllerName: "[Veri sorumlusu unvanı]",
-  // [Açık adres]: operatör doldurur.
-  address: "[Açık adres]",
-  // [KVKK başvuru e-postası]: operatör doldurur. KVKK m.11 başvuruları bu adrese gelir; posta
-  // alabilen gerçek bir adres olmalıdır (aydınlatma metni, yardım ve ayarlar sayfasında görünür).
-  email: "[KVKK başvuru e-postası]",
-  // [KEP adresi]: operatör doldurur.
-  kep: "[KEP adresi]",
-  // [VERBİS kayıt no — varsa]: operatör doldurur.
-  verbisNo: "[VERBİS kayıt no — varsa]",
+  // Veri sorumlusu: platformu kendi adına işleten gerçek kişi.
+  controllerName: "Nazmi Efe Armutcu",
+  controllerKind: "gerçek kişi",
+  // KVKK başvuru e-postası. Sitede düz metin olarak geçmez: yalnız /kvkk/iletisim sayfasında, düğmeye
+  // basınca görünür. Adres toplayan botlar bulamasın diye iki parça tutulur (bkz. legalEmail).
+  emailUser: "nazmiefearmutcu",
+  emailDomain: "gmail.com",
+  // Operatör kararıyla yayımlanmayan alanlar: boş kaldıkça hiçbir sayfada gösterilmez. Gerçek kişi için KEP
+  // zorunlu değildir; VERBİS kaydı yalnız yükümlülük varsa yazılır.
+  address: "",
+  kep: "",
+  verbisNo: "",
   // Sunucunun gerçekte bulunduğu ülke ve altyapı (gizlilik ve aydınlatma metninde olgu olarak yazılır).
   // Canlı sunucu Oracle Cloud'un Frankfurt bölgesinde (eu-frankfurt-1). Sunucu taşınırsa bu iki alan
   // ve aşağıdaki aktarım dayanağı birlikte güncellenir.
@@ -31,21 +33,40 @@ export const LEGAL = {
 /** Sunucu Türkiye dışındaysa true: metinler bütün verilerin yurt dışında barındırıldığını açıkça söyler. */
 export const HOSTED_ABROAD = LEGAL.hostingCountry.trim() !== "Türkiye";
 
-// Yayından önce doldurulması zorunlu alanlar (spec §6.3). VERBİS numarası "varsa" olduğu için yoktur.
+/** Doluysa gösterilen isteğe bağlı veri sorumlusu bilgileri (adres, KEP, VERBİS); boşlar hiç yazılmaz. */
+export function optionalControllerDetails(
+  legal: { address: string; kep: string; verbisNo: string } = LEGAL,
+): string[] {
+  return [
+    legal.address.trim() && `Adres: ${legal.address.trim()}`,
+    legal.kep.trim() && `KEP: ${legal.kep.trim()}`,
+    legal.verbisNo.trim() && `VERBİS kayıt numarası: ${legal.verbisNo.trim()}`,
+  ].filter((item): item is string => Boolean(item));
+}
+
+/** KVKK başvuru e-postası (iki parçadan birleştirilir; düz metin olarak kaynakta durmaz). */
+export function legalEmail(legal: { emailUser: string; emailDomain: string } = LEGAL): string {
+  return `${legal.emailUser}@${legal.emailDomain}`;
+}
+
+// Yayından önce doldurulması zorunlu alanlar (spec §6.3). Adres, KEP ve VERBİS numarası gerçek kişi
+// işletmeci için isteğe bağlıdır; doluysa gösterilir.
 const REQUIRED_OPERATOR_FIELDS = [
   "controllerName",
-  "address",
-  "email",
-  "kep",
+  "emailUser",
+  "emailDomain",
   "hostingCountry",
   "hostingTransferBasis",
 ] as const;
 
 type OperatorFields = Record<(typeof REQUIRED_OPERATOR_FIELDS)[number], string>;
 
-/** Zorunlu operatör alanlarından biri hâlâ köşeli parantezli şablon değerse true döner. */
+/** Zorunlu operatör alanlarından biri boşsa ya da hâlâ köşeli parantezli şablon değerse true döner. */
 export function hasLegalPlaceholders(legal: OperatorFields = LEGAL): boolean {
-  return REQUIRED_OPERATOR_FIELDS.some((key) => legal[key].trim().startsWith("["));
+  return REQUIRED_OPERATOR_FIELDS.some((key) => {
+    const value = legal[key].trim();
+    return value === "" || value.startsWith("[");
+  });
 }
 
 // Belge doğrulamasında maskelenmiş metni işleyen yapay zeka sağlayıcısı (spec §5.2, §6.3).

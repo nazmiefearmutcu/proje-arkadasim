@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { ChevronDown } from "lucide-react";
-import { LEGAL } from "@/config/legal";
 import { PageHeader } from "@/components/ui/page-header";
 import { focusRing } from "@/components/ui/styles";
 
@@ -81,7 +80,11 @@ const FAQ: Array<{ question: string; answer: React.ReactNode }> = [
     answer: (
       <div className="flex flex-col gap-2">
         <p>
-          Haklarını kullanmak için {LEGAL.email} adresine yaz. Hangi haklarına sahip olduğunu ve başvuru süresini{" "}
+          Haklarını kullanmak için{" "}
+          <Link href="/kvkk/iletisim" className={`text-pen underline rounded-control ${focusRing}`}>
+            iletişim sayfasındaki
+          </Link>{" "}
+          e-posta adresine, platforma kayıtlı e-posta adresinden yaz. Hangi haklarına sahip olduğunu ve başvuru süresini{" "}
           <Link href="/kvkk/aydinlatma" className={`text-pen underline rounded-control ${focusRing}`}>
             aydınlatma metninde
           </Link>{" "}

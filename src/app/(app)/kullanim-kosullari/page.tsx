@@ -1,4 +1,4 @@
-import { LEGAL } from "@/config/legal";
+import Link from "next/link";
 import { LegalDocument, LegalSection } from "@/components/legal/legal-document";
 
 export const metadata = { title: "Kullanım koşulları" };
@@ -73,8 +73,11 @@ export default function Page() {
 
       <LegalSection title="Değişiklikler ve iletişim">
         <p>
-          Bu koşullar değişebilir; güncel sürüm numarası sayfanın üst kısmında gösterilir. Sorular için {LEGAL.email}{" "}
-          adresine yazabilirsin.
+          Bu koşullar değişebilir; güncel sürüm numarası sayfanın üst kısmında gösterilir. Sorular için{" "}
+          <Link href="/kvkk/iletisim" className="text-pen underline">
+            iletişim sayfasındaki
+          </Link>{" "}
+          adrese yazabilirsin.
         </p>
       </LegalSection>
     </LegalDocument>

@@ -1,23 +1,25 @@
 import { describe, expect, it } from "vitest";
-import { AI_CONSENT_STATEMENT, HOSTED_ABROAD, LEGAL, hasLegalPlaceholders } from "./legal";
+import {
+  AI_CONSENT_STATEMENT,
+  HOSTED_ABROAD,
+  LEGAL,
+  hasLegalPlaceholders,
+  legalEmail,
+  optionalControllerDetails,
+} from "./legal";
 
 const FILLED = {
-  controllerName: "Örnek Teknoloji A.Ş.",
-  address: "Örnek Mah. Deneme Sok. No: 1, Ankara",
-  email: "kvkk@ornek.com.tr",
-  kep: "ornek@hs01.kep.tr",
+  controllerName: "Örnek Kişi",
+  emailUser: "kvkk",
+  emailDomain: "ornek.com.tr",
   hostingCountry: "Türkiye",
   hostingTransferBasis: "Örnek dayanak",
 };
 
 describe("hasLegalPlaceholders", () => {
-  it("şablon değerlerle true döner (yayın öncesi uyarı görünür)", () => {
+  it("aktarım dayanağı şablon kaldıkça true döner (yayın öncesi uyarı görünür)", () => {
     expect(hasLegalPlaceholders()).toBe(true);
     expect(hasLegalPlaceholders(LEGAL)).toBe(true);
-  });
-
-  it("e-posta ve aktarım dayanağı operatör alanıdır, gerçekçi görünen örnek değer içermez", () => {
-    expect(LEGAL.email.startsWith("[")).toBe(true);
     expect(LEGAL.hostingTransferBasis.startsWith("[")).toBe(true);
   });
 
@@ -25,12 +27,38 @@ describe("hasLegalPlaceholders", () => {
     expect(hasLegalPlaceholders(FILLED)).toBe(false);
   });
 
-  it.each(["controllerName", "address", "email", "kep", "hostingCountry", "hostingTransferBasis"] as const)(
-    "yalnız %s şablon kaldıysa yine true döner",
+  it.each(["controllerName", "emailUser", "emailDomain", "hostingCountry", "hostingTransferBasis"] as const)(
+    "yalnız %s şablon ya da boş kaldıysa yine true döner",
     (key) => {
       expect(hasLegalPlaceholders({ ...FILLED, [key]: `[${key}]` })).toBe(true);
+      expect(hasLegalPlaceholders({ ...FILLED, [key]: "  " })).toBe(true);
     },
   );
+});
+
+describe("veri sorumlusu", () => {
+  it("platformu kendi adına işleten gerçek kişidir", () => {
+    expect(LEGAL.controllerName).toBe("Nazmi Efe Armutcu");
+    expect(LEGAL.controllerKind).toBe("gerçek kişi");
+  });
+
+  it("başvuru e-postası iki parçadan birleşir; tam adres kaynakta düz metin olarak durmaz", () => {
+    expect(legalEmail({ emailUser: "kvkk", emailDomain: "ornek.com.tr" })).toBe("kvkk@ornek.com.tr");
+    expect(legalEmail()).toBe(`${LEGAL.emailUser}@${LEGAL.emailDomain}`);
+    expect(LEGAL.emailDomain).toBe("gmail.com");
+    expect(JSON.stringify(LEGAL)).not.toContain("@");
+  });
+
+  it("adres, KEP ve VERBİS yayımlanmaz: boş alanlar hiç yazılmaz", () => {
+    expect(optionalControllerDetails()).toEqual([]);
+  });
+
+  it("isteğe bağlı alanlar doldurulursa gösterilir", () => {
+    expect(optionalControllerDetails({ address: " Örnek Mah. 1 ", kep: "", verbisNo: "123" })).toEqual([
+      "Adres: Örnek Mah. 1",
+      "VERBİS kayıt numarası: 123",
+    ]);
+  });
 });
 
 describe("barındırma bilgisi", () => {

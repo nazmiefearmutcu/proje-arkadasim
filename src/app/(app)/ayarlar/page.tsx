@@ -1,7 +1,6 @@
 import { Card } from "@/components/ui/card";
 import { Chip } from "@/components/ui/chip";
 import { PageHeader } from "@/components/ui/page-header";
-import { LEGAL } from "@/config/legal";
 import { isVerified, requireUser } from "@/lib/auth/guards";
 import { hasActiveConsent } from "@/lib/consent";
 import { db } from "@/lib/db";
@@ -120,7 +119,7 @@ export default async function Page() {
               <LegalLink href="/gizlilik" label="Gizlilik politikası" />
               <LegalLink href="/kullanim-kosullari" label="Kullanım koşulları" />
               <LegalLink href="/cerezler" label="Çerez politikası" />
-              <LegalLink href={`mailto:${LEGAL.email}`} label="KVKK başvurusu" />
+              <LegalLink href="/kvkk/iletisim" label="İletişim ve KVKK başvurusu" />
             </ul>
           </section>
         </Card>

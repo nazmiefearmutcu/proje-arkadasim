@@ -1,8 +1,10 @@
+import Link from "next/link";
 import {
   AI_PROVIDER,
   HOSTED_ABROAD,
   LEGAL,
   MASKED_TEXT_RETENTION_DAYS,
+  optionalControllerDetails,
   RESET_TOKEN_MINUTES,
   SESSION_DAYS,
 } from "@/config/legal";
@@ -88,14 +90,15 @@ export default function Page() {
           açıklanan kapsamda işlenmektedir.
         </p>
         <LegalList
-          items={[
-            `Unvan: ${LEGAL.controllerName}`,
-            `Adres: ${LEGAL.address}`,
-            `E-posta: ${LEGAL.email}`,
-            `KEP: ${LEGAL.kep}`,
-            `VERBİS kayıt numarası: ${LEGAL.verbisNo}`,
-          ]}
+          items={[`Veri sorumlusu: ${LEGAL.controllerName} (${LEGAL.controllerKind})`, ...optionalControllerDetails()]}
         />
+        <p>
+          İletişim ve başvuru bilgileri{" "}
+          <Link href="/kvkk/iletisim" className="text-pen underline">
+            iletişim sayfasında
+          </Link>{" "}
+          yer alır.
+        </p>
       </LegalSection>
 
       <LegalSection title="Hangi verileri, hangi amaçla ve hangi sebeple işliyoruz">
@@ -213,8 +216,12 @@ export default function Page() {
 
       <LegalSection title="Başvuru">
         <p>
-          Haklarınla ilgili başvurularını {LEGAL.email} adresine veya KEP adresi {LEGAL.kep} üzerinden yazılı olarak
-          iletebilirsin. Başvurular en geç 30 gün içinde yanıtlanır (KVKK m.13).
+          Haklarınla ilgili başvurularını{" "}
+          <Link href="/kvkk/iletisim" className="text-pen underline">
+            iletişim sayfasındaki
+          </Link>{" "}
+          e-posta adresine, platforma kayıtlı e-posta adresinden yazarak iletebilirsin. Başvurular en geç 30 gün içinde
+          yanıtlanır (KVKK m.13).
         </p>
       </LegalSection>
     </LegalDocument>
