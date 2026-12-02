@@ -160,7 +160,8 @@ export default function Page() {
             Platformun sunucuları ve veritabanı {LEGAL.hostingProvider} altyapısında, {LEGAL.hostingCountry}{" "}
             konumundadır. Bu nedenle hesap, profil, proje, mesaj ve giriş kayıtları dahil platformda tuttuğumuz bütün
             kişisel veriler bu ülkedeki sunucularda saklanır ve işlenir. Belge doğrulamasında yüklediğin dosya da
-            bu sunucularda, yalnızca bellekte işlenir. Aktarımın hukuki dayanağı: {LEGAL.hostingTransferBasis}.
+            bu sunucularda, yalnızca bellekte işlenir.
+            {LEGAL.hostingTransferBasis.trim() && ` Aktarımın hukuki dayanağı: ${LEGAL.hostingTransferBasis.trim()}.`}
           </p>
         )}
         <p>

@@ -39,7 +39,7 @@ export default function Page() {
         <p>
           Verilerin {LEGAL.hostingProvider} altyapısındaki sunucularda barındırılır (konum: {LEGAL.hostingCountry}).
           {HOSTED_ABROAD &&
-            " Bu, platformda tuttuğumuz bütün kişisel verilerin yurt dışında saklandığı anlamına gelir; aktarımın dayanağı aydınlatma metninde yazılıdır."}
+            " Bu, platformda tuttuğumuz bütün kişisel verilerin yurt dışında saklandığı anlamına gelir; ayrıntılar aydınlatma metnindedir."}
         </p>
         <p>
           Belge doğrulamasında yapay zeka sağlayıcısına yalnızca açık rızan varsa ve yalnızca maskelenmiş belge metni

@@ -5,7 +5,8 @@
 // Aydınlatma metni ve rıza metinlerinin sürümü. Metin değişince artırılır.
 // 2026-11-29: sunucunun bulunduğu ülke ve bu ülkeye aktarım aydınlatma metnine eklendi.
 // 2026-12-02: veri sorumlusu (gerçek kişi) yazıldı; iletişim ve başvuru ayrı iletişim sayfasına taşındı.
-export const LEGAL_VERSION = "2026-12-02";
+// 2026-12-02.2: aktarım dayanağı şablon cümlesi kaldırıldı (alan boşken yazılmaz).
+export const LEGAL_VERSION = "2026-12-02.2";
 
 export const LEGAL = {
   // Veri sorumlusu: platformu kendi adına işleten gerçek kişi.
@@ -25,9 +26,9 @@ export const LEGAL = {
   // ve aşağıdaki aktarım dayanağı birlikte güncellenir.
   hostingCountry: "Almanya",
   hostingProvider: "Oracle Cloud Infrastructure (Frankfurt bölgesi)",
-  // [Aktarım dayanağı]: operatör, hukuk danışmanıyla doldurur. Sunucu yurt dışındaysa platformdaki bütün
-  // kişisel veriler o ülkeye aktarılmış olur (KVKK m.9); aydınlatma metni bu aktarımın dayanağını yazar.
-  hostingTransferBasis: "[Barındırma için yurt dışına aktarımın hukuki dayanağı]",
+  // Barındırma için yurt dışına aktarımın hukuki dayanağı (KVKK m.9). İsteğe bağlı: boşken aydınlatma
+  // metninde bu cümle hiç yazılmaz. Hukuk danışmanıyla belirlenip buraya yazılması önerilir.
+  hostingTransferBasis: "",
 } as const;
 
 /** Sunucu Türkiye dışındaysa true: metinler bütün verilerin yurt dışında barındırıldığını açıkça söyler. */
@@ -49,15 +50,9 @@ export function legalEmail(legal: { emailUser: string; emailDomain: string } = L
   return `${legal.emailUser}@${legal.emailDomain}`;
 }
 
-// Yayından önce doldurulması zorunlu alanlar (spec §6.3). Adres, KEP ve VERBİS numarası gerçek kişi
-// işletmeci için isteğe bağlıdır; doluysa gösterilir.
-const REQUIRED_OPERATOR_FIELDS = [
-  "controllerName",
-  "emailUser",
-  "emailDomain",
-  "hostingCountry",
-  "hostingTransferBasis",
-] as const;
+// Yayından önce doldurulması zorunlu alanlar (spec §6.3). Adres, KEP, VERBİS numarası ve aktarım dayanağı
+// isteğe bağlıdır; doluysa gösterilir.
+const REQUIRED_OPERATOR_FIELDS = ["controllerName", "emailUser", "emailDomain", "hostingCountry"] as const;
 
 type OperatorFields = Record<(typeof REQUIRED_OPERATOR_FIELDS)[number], string>;
 

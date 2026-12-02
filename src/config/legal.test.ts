@@ -13,21 +13,24 @@ const FILLED = {
   emailUser: "kvkk",
   emailDomain: "ornek.com.tr",
   hostingCountry: "Türkiye",
-  hostingTransferBasis: "Örnek dayanak",
 };
 
 describe("hasLegalPlaceholders", () => {
-  it("aktarım dayanağı şablon kaldıkça true döner (yayın öncesi uyarı görünür)", () => {
-    expect(hasLegalPlaceholders()).toBe(true);
-    expect(hasLegalPlaceholders(LEGAL)).toBe(true);
-    expect(LEGAL.hostingTransferBasis.startsWith("[")).toBe(true);
+  it("canlı yapılandırmada zorunlu alanların hepsi dolu: şablon uyarısı görünmez", () => {
+    expect(hasLegalPlaceholders()).toBe(false);
+    expect(hasLegalPlaceholders(LEGAL)).toBe(false);
+  });
+
+  it("aktarım dayanağı isteğe bağlıdır; boş olması uyarı çıkarmaz", () => {
+    expect(LEGAL.hostingTransferBasis).toBe("");
+    expect(hasLegalPlaceholders({ ...FILLED, hostingTransferBasis: "" } as typeof FILLED)).toBe(false);
   });
 
   it("tüm zorunlu alanlar doluysa false döner", () => {
     expect(hasLegalPlaceholders(FILLED)).toBe(false);
   });
 
-  it.each(["controllerName", "emailUser", "emailDomain", "hostingCountry", "hostingTransferBasis"] as const)(
+  it.each(["controllerName", "emailUser", "emailDomain", "hostingCountry"] as const)(
     "yalnız %s şablon ya da boş kaldıysa yine true döner",
     (key) => {
       expect(hasLegalPlaceholders({ ...FILLED, [key]: `[${key}]` })).toBe(true);
