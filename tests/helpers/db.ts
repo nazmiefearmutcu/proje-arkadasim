@@ -24,6 +24,8 @@ export async function resetDb(): Promise<void> {
     db.consent.deleteMany(),
     db.loginEvent.deleteMany(),
     db.passwordResetToken.deleteMany(),
+    db.loginChallenge.deleteMany(),
+    db.twoFactorRecoveryCode.deleteMany(),
     db.session.deleteMany(),
     db.user.deleteMany(),
   ]);

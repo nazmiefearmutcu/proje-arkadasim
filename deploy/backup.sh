@@ -36,6 +36,14 @@ gzip -f "$DEST/prod-$STAMP.db"
 # OCR dil dosyaları (tessdata) gerektiğinde yeniden indirilir; yedeğe alınmaz.
 tar -czf "$DEST/storage-$STAMP.tar.gz" -C "$STORAGE" --exclude=./tessdata .
 
-find "$DEST" -maxdepth 1 -type f \( -name 'prod-*.db.gz' -o -name 'storage-*.tar.gz' \) \
+# Ayar dosyası: veritabanı tek başına yetmez. DOC_HASH_PEPPER ve TWO_FACTOR_KEY kaybolursa belge özetleri
+# eşleşmez ve iki adımlı doğrulama sırları çözülemez. Gizli anahtarlar içerir; yalnız root okur.
+ENV_SRC="$(cd "$(dirname "$0")/.." && pwd)/.env.production"
+if [ -f "$ENV_SRC" ]; then
+  cp "$ENV_SRC" "$DEST/env-$STAMP"
+  chmod 600 "$DEST/env-$STAMP"
+fi
+
+find "$DEST" -maxdepth 1 -type f \( -name 'prod-*.db.gz' -o -name 'storage-*.tar.gz' -o -name 'env-*' \) \
   -mtime +"$KEEP_DAYS" -delete
-echo "$(date -Is) Yedek alındı: $DEST/prod-$STAMP.db.gz, $DEST/storage-$STAMP.tar.gz"
+echo "$(date -Is) Yedek alındı: $DEST/prod-$STAMP.db.gz, $DEST/storage-$STAMP.tar.gz, $DEST/env-$STAMP"

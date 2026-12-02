@@ -89,7 +89,17 @@ export const LIMITS = {
   // e-Devlet barkod sorgusu: kullanıcı başına ve tüm site için (e-Devlet'i yormamak için).
   edevletUser: [10, 60 * 60_000],
   edevletGlobal: [120, 60 * 60_000],
+  // İki adımlı doğrulama kodu (kullanıcı başına, yalnız hatalı kodlar sayılır). Şifreyi bilen birinin
+  // 6 haneli kodu tahmin etmesini pratikte imkânsız kılar: kısa pencere hızlı, günlük pencere uzun süreli
+  // denemeyi keser (günde en fazla 30 tahmin).
+  twoFactor: [10, 15 * 60_000],
+  twoFactorDaily: [30, 24 * 60 * 60_000],
 } as const;
+
+/** İki adımlı doğrulama hatalı kod sayaçlarının anahtarları (kullanıcı başına). */
+export function twoFactorKeys(userId: string): { short: string; daily: string } {
+  return { short: `2fa:${userId}`, daily: `2fa-day:${userId}` };
+}
 
 /**
  * Giriş sınırının anahtarı: IP + e-posta (spec §8). Anahtar e-postayı da içerdiği için, IP

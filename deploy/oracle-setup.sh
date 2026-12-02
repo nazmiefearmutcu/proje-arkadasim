@@ -82,6 +82,14 @@ CONF
   echo "Ayarlar $DIR/$ENV_FILE dosyasına yazıldı (yalnız sen okuyabilirsin)."
 fi
 
+# Sonradan eklenen zorunlu anahtarlar: eski kurulumların ayar dosyasında yoksa bir kez üretilir.
+# TWO_FACTOR_KEY iki adımlı doğrulama sırlarını şifreler; değişirse açık iki adımlı doğrulamalar çözülemez.
+if ! grep -q '^TWO_FACTOR_KEY=.' "$ENV_FILE"; then
+  echo "==> İki adımlı doğrulama anahtarı üretiliyor"
+  sed -i '/^TWO_FACTOR_KEY=/d' "$ENV_FILE"
+  echo "TWO_FACTOR_KEY=$(openssl rand -hex 32)" >> "$ENV_FILE"
+fi
+
 echo "==> Güncelleme öncesi yedek"
 # Yeni sürüm açılışta veritabanı göçü uygulayabilir; önce mevcut veri yedeklenir.
 if sudo docker volume inspect proje-arkadasim_app-data >/dev/null 2>&1; then

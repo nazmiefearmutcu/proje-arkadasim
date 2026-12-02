@@ -25,6 +25,7 @@ export default function robots(): MetadataRoute.Robots {
         "/dogrulama",
         "/ara",
         "/sifre-sifirla/",
+        "/giris/iki-adim",
       ],
     },
     ...(base ? { sitemap: `${base}/sitemap.xml` } : {}),

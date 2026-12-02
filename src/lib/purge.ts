@@ -15,6 +15,8 @@ export interface PurgeCounts {
   maskedTexts: number;
   /** Süresi dolmuş oturumlar. */
   sessions: number;
+  /** Süresi dolmuş, iki adımlı doğrulama kodunu bekleyen girişler. */
+  loginChallenges: number;
   /** Kullanılmış ya da süresi dolmuş şifre sıfırlama jetonları. */
   resetTokens: number;
   /** LOGIN_LOG_RETENTION_DAYS gününden eski giriş kayıtları. */
@@ -41,6 +43,7 @@ export async function runPurge(now: Date = new Date()): Promise<PurgeCounts> {
 
   const maskedTexts = await purgeExpiredMaskedText(now);
   const sessions = await db.session.deleteMany({ where: { expiresAt: { lte: now } } });
+  const loginChallenges = await db.loginChallenge.deleteMany({ where: { expiresAt: { lte: now } } });
   const resetTokens = await db.passwordResetToken.deleteMany({
     where: { OR: [{ usedAt: { not: null } }, { expiresAt: { lte: now } }] },
   });
@@ -50,6 +53,7 @@ export async function runPurge(now: Date = new Date()): Promise<PurgeCounts> {
   return {
     maskedTexts,
     sessions: sessions.count,
+    loginChallenges: loginChallenges.count,
     resetTokens: resetTokens.count,
     loginEvents: loginEvents.count,
     projectImages,

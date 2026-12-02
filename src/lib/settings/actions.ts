@@ -15,7 +15,7 @@ import { fail, ok, type ActionResult } from "@/lib/action-result";
 import { hasActiveConsent, recordConsent } from "@/lib/consent";
 import { db } from "@/lib/db";
 import { toListJson } from "@/lib/json-fields";
-import { LIMITS, rateLimit } from "@/lib/rate-limit";
+import { passwordCheckLimited } from "./password-check";
 import { toSearchText } from "@/lib/tr";
 import { INTERESTS_MAX, SKILLS_MAX } from "./limits";
 import { deleteAccountSchema, parseProfileForm, passwordFormSchema, readText } from "./validation";
@@ -24,19 +24,6 @@ import { deleteAccountSchema, parseProfileForm, passwordFormSchema, readText } f
 // formdan gelen kimlik ya da kurum alanları asla kullanılmaz.
 
 const SESSION_EXPIRED = "Oturumun süresi dolmuş. Tekrar giriş yap.";
-
-/**
- * Mevcut şifre denetimlerinin hız sınırı (kullanıcı başına, şifre değiştirme ve hesap silme
- * ortak). Çalınmış bir oturum çereziyle şifrenin deneme yanılmayla bulunmasını engeller.
- * Sınır aşıldıysa kullanıcıya gösterilecek hata metnini, aşılmadıysa null döner.
- */
-function passwordCheckLimited(userId: string): string | null {
-  const [limit, windowMs] = LIMITS.passwordCheck;
-  const limited = rateLimit(`passwordCheck:${userId}`, limit, windowMs);
-  if (limited.ok) return null;
-  const minutes = Math.ceil(limited.retryAfterSec / 60);
-  return `Çok fazla deneme yaptın. ${minutes} dakika sonra tekrar dene.`;
-}
 
 /** Onay alanına "@kullanici" yazılırsa baştaki tek "@" yok sayılır. */
 function normalizeUsernameConfirm(value: string): string {

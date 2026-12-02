@@ -11,12 +11,16 @@ import { AvatarField } from "./avatar-field";
 import { DeleteAccountForm } from "./delete-account-form";
 import { PasswordForm } from "./password-form";
 import { ProfileForm } from "./profile-form";
+import { TwoFactorPanel } from "./two-factor-panel";
+import { isTwoFactorConfigured } from "@/lib/auth/two-factor/secret-box";
+import { getTwoFactorStatus } from "@/lib/auth/two-factor/service";
 
 export const metadata = { title: "Ayarlar" };
 
 const SECTIONS = [
   { href: "#profil", label: "Profil" },
   { href: "#sifre", label: "Şifre" },
+  { href: "#iki-adim", label: "İki adımlı doğrulama" },
   { href: "#kvkk", label: "Gizlilik ve KVKK" },
   { href: "#hesap-sil", label: "Hesabı sil" },
 ];
@@ -24,10 +28,14 @@ const SECTIONS = [
 /** Ayarlar: profil, şifre, KVKK hakları ve hesap silme. Her bölüm kendi formunu ve durum mesajını taşır. */
 export default async function Page() {
   const viewer = await requireUser("/ayarlar");
-  const [details, aiActive] = await Promise.all([
+  const [details, aiActive, twoFactor] = await Promise.all([
     db.user.findUniqueOrThrow({ where: { id: viewer.id }, select: { bio: true } }),
     hasActiveConsent(viewer.id, "CROSS_BORDER_AI"),
+    getTwoFactorStatus(viewer.id),
   ]);
+  const twoFactorSince = twoFactor.enabledAt
+    ? new Intl.DateTimeFormat("tr-TR", { dateStyle: "long", timeZone: "Europe/Istanbul" }).format(twoFactor.enabledAt)
+    : null;
   const verified = isVerified(viewer);
   const displayName = `${viewer.firstName} ${viewer.lastName}`;
 
@@ -76,6 +84,16 @@ export default async function Page() {
         <Card id="sifre" className="scroll-mt-20 flex flex-col gap-5 p-4">
           <h2 className="t-section text-ink">Şifre</h2>
           <PasswordForm />
+        </Card>
+
+        <Card id="iki-adim" className="scroll-mt-20 flex flex-col gap-5 p-4">
+          <h2 className="t-section text-ink">İki adımlı doğrulama</h2>
+          <TwoFactorPanel
+            configured={isTwoFactorConfigured()}
+            enabled={twoFactor.enabled}
+            enabledAtText={twoFactorSince}
+            remainingRecoveryCodes={twoFactor.remainingRecoveryCodes}
+          />
         </Card>
 
         <Card id="kvkk" className="scroll-mt-20 flex flex-col gap-5 p-4">

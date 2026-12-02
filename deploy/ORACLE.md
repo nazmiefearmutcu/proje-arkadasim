@@ -46,6 +46,13 @@ Komut 30 dakika geçerli, tek kullanımlık bir parola belirleme bağlantısı y
 parolanı belirle, sonra `/giris` ile gir. Editörü değiştirmek için komutun sonuna `--replace` ekle (eski
 editör hesabı silinir). Parolayı unutursan aynı komutu aynı e-postayla yeniden çalıştır.
 
+Bir kullanıcı (editör dahil) iki adımlı doğrulama telefonunu ve kurtarma kodlarını kaybederse, isteğin hesap
+sahibinden geldiğini doğruladıktan sonra:
+
+```bash
+cd ~/proje-arkadasim && sudo docker compose --env-file .env.production exec app npm run reset-2fa -- <e-posta>
+```
+
 ## Güncelleme, yedek, kayıtlar
 
 - Güncelleme: `bash ~/proje-arkadasim/deploy/oracle-setup.sh` (önce yedek alır, sonra derler; eski imajları
@@ -59,6 +66,8 @@ Kurulum betiği her gece 03:30'da (Türkiye saati) ve her güncellemeden önce `
 
 - `prod-<tarih>.db.gz`: veritabanının tutarlı kopyası (SQLite `.backup`, bütünlük denetimiyle).
 - `storage-<tarih>.tar.gz`: profil fotoğrafları ve proje görselleri.
+- `env-<tarih>`: ayar dosyası (`.env.production`). `DOC_HASH_PEPPER` ve `TWO_FACTOR_KEY` kaybolursa belge özetleri
+  eşleşmez ve iki adımlı doğrulama sırları çözülemez; veritabanı yedeği tek başına yetmez.
 
 Yedekler `/var/backups/proje-arkadasim` içinde, yalnız root'un okuyabileceği şekilde durur. 14 günden eskileri
 silinir. Elle yedek: `sudo bash ~/proje-arkadasim/deploy/backup.sh`. Kayıt: `/var/log/proje-arkadasim-backup.log`.

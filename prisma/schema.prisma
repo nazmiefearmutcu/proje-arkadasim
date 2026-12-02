@@ -35,10 +35,18 @@ model User {
   graduationYear     Int?
   verifiedAt         DateTime?
   searchText         String   @default("")
+  // İki adımlı doğrulama (TOTP). Sır, TWO_FACTOR_KEY ile AES-256-GCM şifreli tutulur; kurulum
+  // tamamlanana kadar twoFactorEnabledAt boştur (sır yalnız bekleyen kurulumdur, girişte istenmez).
+  twoFactorSecret    String?
+  twoFactorEnabledAt DateTime?
+  // Son kabul edilen 30 saniyelik adım: aynı kod ikinci kez kullanılamaz.
+  twoFactorLastStep  Int?
   createdAt          DateTime @default(now())
   updatedAt          DateTime @updatedAt
 
   sessions             Session[]
+  twoFactorRecoveryCodes TwoFactorRecoveryCode[]
+  loginChallenges      LoginChallenge[]
   passwordResetTokens  PasswordResetToken[]
   loginEvents          LoginEvent[]
   consents             Consent[]
@@ -87,6 +95,33 @@ model PasswordResetToken {
   user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   expiresAt DateTime
   usedAt    DateTime?
+}
+
+// İki adımlı doğrulamanın tek kullanımlık kurtarma kodları (telefon kaybolursa). Yalnız SHA-256 özeti tutulur.
+model TwoFactorRecoveryCode {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  codeHash  String    @unique
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
+}
+
+// Şifresi doğru girilmiş, iki adımlı doğrulama kodunu bekleyen giriş. Çerezdeki jetonun özeti tutulur;
+// birkaç dakika geçerlidir ve sınırlı sayıda kod denemesine izin verir. Oturum ancak kod doğrulanınca açılır.
+model LoginChallenge {
+  id        String   @id @default(cuid())
+  tokenHash String   @unique
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  next      String
+  attempts  Int      @default(0)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([userId])
 }
 
 model LoginEvent {

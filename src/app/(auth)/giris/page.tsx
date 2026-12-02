@@ -17,6 +17,12 @@ export default async function Page({
   const params = await searchParams;
   const next = safeNextPath(typeof params.next === "string" ? params.next : null, "");
   const passwordReset = params.sifre === "yenilendi";
+  const twoFactorNotice =
+    params["iki-adim"] === "kilit"
+      ? "Çok fazla hatalı kod girildi. Güvenliğin için yeniden giriş yap."
+      : params["iki-adim"] === "sure"
+        ? "Doğrulama kodu için süre doldu. Yeniden giriş yap."
+        : null;
 
   return (
     <>
@@ -25,6 +31,7 @@ export default async function Page({
         {passwordReset ? (
           <FormAlert tone="ok">Şifren yenilendi. Yeni şifrenle giriş yapabilirsin.</FormAlert>
         ) : null}
+        {twoFactorNotice ? <FormAlert tone="danger">{twoFactorNotice}</FormAlert> : null}
         <LoginForm next={next} />
       </div>
     </>

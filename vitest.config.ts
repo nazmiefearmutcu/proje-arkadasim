@@ -20,6 +20,8 @@ export default defineConfig({
       VERIFICATION_MODE: "ai",
       // Proje görselleri testlerde ayrı klasöre yazılır; geliştirme dosyalarına dokunulmaz.
       PROJECT_IMAGE_DIR: fileURLToPath(new URL("./prisma/test-project-images", import.meta.url)),
+      // İki adımlı doğrulama sırlarını şifreleyen anahtar (yalnız testler için sabit, gizli olmayan değer).
+      TWO_FACTOR_KEY: "0f1e2d3c4b5a69788796a5b4c3d2e1f00f1e2d3c4b5a69788796a5b4c3d2e1f0",
     },
     globalSetup: "./tests/global-setup.ts",
     // Tek SQLite dosyası paylaşıldığı için test dosyaları sırayla çalışır.

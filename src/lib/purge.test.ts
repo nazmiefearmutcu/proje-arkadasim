@@ -66,7 +66,7 @@ describe("saklama süresi temizliği", () => {
 
     const counts = await runPurge(NOW);
 
-    expect(counts).toEqual({ maskedTexts: 1, sessions: 1, resetTokens: 2, loginEvents: 1, projectImages: 0 });
+    expect(counts).toEqual({ maskedTexts: 1, sessions: 1, loginChallenges: 0, resetTokens: 2, loginEvents: 1, projectImages: 0 });
 
     expect((await db.session.findMany({ select: { tokenHash: true } })).map((s) => s.tokenHash)).toEqual([
       "oturum-taze",
@@ -87,7 +87,7 @@ describe("saklama süresi temizliği", () => {
   });
 
   it("boş veritabanında sıfır sayılar döner", async () => {
-    expect(await runPurge(NOW)).toEqual({ maskedTexts: 0, sessions: 0, resetTokens: 0, loginEvents: 0, projectImages: 0 });
+    expect(await runPurge(NOW)).toEqual({ maskedTexts: 0, sessions: 0, loginChallenges: 0, resetTokens: 0, loginEvents: 0, projectImages: 0 });
   });
 
   it("LOGIN_LOG_RETENTION_DAYS yoksa 365 gün, geçerli bir değerse o değer kullanılır", () => {

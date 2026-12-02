@@ -22,6 +22,7 @@ dosyasına (Türkçe) bakın.
 - Mesaj isteği akışı: takip edilmeyen birine ilk mesaj istek olarak gider, kabul edilene kadar ikinci mesaj gönderilemez.
 - Türkçe duyarsız arama (kişi ve proje), kişiye özel arama önerileri.
 - KVKK hakları: verilerini indirme (JSON), açık rızayı geri alma, hesabı kalıcı silme.
+- İsteğe bağlı iki adımlı doğrulama (Ayarlar): doğrulama uygulaması kodu (TOTP) ve tek kullanımlık kurtarma kodları.
 - Yayına hazırlık: bağlantı paylaşım önizlemesi (Open Graph görseli `src/app/opengraph-image.png`), telefonda ana ekrana
   eklenebilen web uygulaması bildirimi (`/manifest.webmanifest`), arama motorları için `/robots.txt` ve `/sitemap.xml`
   (adresler `APP_URL` değerinden kurulur), açılış sayfasında yasal bağlantılı alt bilgi.
@@ -178,6 +179,14 @@ Yükleme `POST /api/verification` üzerinden tek bir istekte tamamlanır; belge 
   dakikada 40 başarısız deneme (parola listesi saldırısı). IP başına sınır yalnız `TRUST_PROXY=true` iken (gerçek
   IP biliniyorken) uygulanır ve yalnız başarısız denemeleri sayar; kampüs ağı gibi tek IP arkasındaki kullanıcılar
   başarılı girişle birbirini kilitlemez. Hatalı girişte hesabın varlığı sızmaz (aynı mesaj, aynı süre).
+- **İki adımlı doğrulama (isteğe bağlı):** Ayarlar'dan açılır (mevcut şifre ister). TOTP (RFC 6238, 6 hane, 30 sn;
+  `src/lib/auth/two-factor/`), herhangi bir doğrulama uygulamasıyla çalışır. Açıkken şifre doğru girilse de oturum
+  açılmaz: 10 dakika geçerli bir bekleyen giriş (`LoginChallenge`, çerez `pa_2fa`) oluşur ve `/giris/iki-adim`
+  sayfasında kod istenir. Bekleyen giriş başına 5, kullanıcı başına 15 dakikada 10 ve günde 30 hatalı kod hakkı
+  vardır; aynı kod ikinci kez geçmez. Sır veritabanında `TWO_FACTOR_KEY` ile AES-256-GCM şifreli durur; 10 kurtarma
+  kodunun yalnız özeti tutulur ve her biri bir kez kullanılır. Kapatmak ve kodları yenilemek şifre + kod ister.
+  Açılınca diğer cihazlardaki oturumlar kapanır. Telefonunu ve kodlarını kaybeden kullanıcı için sunucuda
+  `npm run reset-2fa -- <e-posta>`.
 - **Yetki:** Her sunucu eylemi oturumu ve sahipliği yeniden denetler (başkasının projesi, başvurusu, daveti,
   sohbeti ya da bildirimi üzerinde işlem yapılamaz); editör eylemleri `role = ADMIN` ister ve denetim kaydına yazılır.
 - **Yüklemeler:** Dosya türü uzantıdan değil baytlardan belirlenir, EXIF konum/cihaz bilgisi silinir, dosya adları
@@ -207,7 +216,7 @@ Bu liste operatörün (veri sorumlusunun) yapması gerekenlerdir. Kod bunların 
 4. 5651 sayılı Kanun kapsamındaki yükümlülükleri (yer sağlayıcılık, giriş kaydı süreleri) hukuken teyit edin.
 5. Yasal metinler şablondur. Avukat onayıyla yayımlayın ve metin değişince `LEGAL_VERSION` değerini artırın.
 6. Üretimde `NODE_ENV=production` kullanın; `VERIFIER_PROVIDER=mock` kullanılmaz. **Üretimde tohum (`npm run seed`) çalıştırmayın:** tohum yalnız geliştirme içindir, tüm tabloları (kullanıcılar, projeler, mesajlar, rıza ve denetim kayıtları) siler ve parolası `.env.example`'da yayımlanmış demo hesapları açar. Editör hesabını şöyle açın: sunucuda `npm run editor -- <e-posta>` çalıştırın. Komut öğrenci hesabından ayrı, tek bir editör hesabı açar (ikinci editörü reddeder; `--replace` eskisini silip yenisini açar), parola yazdırmaz; yalnız 30 dakika geçerli, tek kullanımlık bir parola belirleme bağlantısı yazdırır. Öğrenci hesabının e-postasıyla editör açılmaz.
-7. `DOC_HASH_PEPPER` değerini geliştirme değerinden farklı, rastgele ve gizli tutun.
+7. `DOC_HASH_PEPPER` ve `TWO_FACTOR_KEY` değerlerini geliştirme değerinden farklı, rastgele ve gizli tutun; ikisini de yedekleyin (kurulum betiği eksik `TWO_FACTOR_KEY`'i kendisi üretir, gece yedeği ayar dosyasını da kopyalar).
 8. Ters vekil arkasındaysanız `TRUST_PROXY=true` yapın; değilse bırakın.
 9. `SMTP_URL` tanımlayın; üretimde SMTP olmadan şifre sıfırlama e-postası gönderilemez.
 10. `APP_URL` değerini sitenin gerçek adresine ayarlayın (ör. `https://proje-arkadasim.com.tr`). Üretimde boşsa şifre sıfırlama bağlantısı hiç gönderilmez; adres istek başlıklarından türetilmez.
@@ -225,6 +234,7 @@ Bu liste operatörün (veri sorumlusunun) yapması gerekenlerdir. Kod bunların 
 | `npm run test:watch` | Testleri izleyerek çalıştırır. |
 | `npm run seed` | **Yalnız geliştirme.** Tüm tabloları siler ve demo verisini yükler. Veritabanında kullanıcı varsa çalışmaz; bilerek silip yeniden yüklemek için `npm run seed -- --wipe`. Üretimde kullanmayın. |
 | `npm run editor -- <e-posta> [--replace]` | Tek editör hesabını açar ve parola belirleme bağlantısı yazdırır. |
+| `npm run reset-2fa -- <e-posta>` | Bir hesabın iki adımlı doğrulamasını kapatır (telefonunu ve kurtarma kodlarını kaybeden kullanıcı için; önce hesap sahibini doğrulayın). |
 | `npm run purge` | Saklama süresi geçmiş maskeli metin, oturum, sıfırlama jetonu ve giriş kaydını temizler. |
 | `npm run db:migrate` | `prisma migrate dev` ile yeni migrasyon uygular ya da üretir. |
 | `npm run db:reset` | Veritabanını sıfırlar, migrasyonları baştan uygular ve tohumu kendiliğinden çalıştırır (ayrıca `npm run seed` gerekmez). **Tüm veri silinir.** |

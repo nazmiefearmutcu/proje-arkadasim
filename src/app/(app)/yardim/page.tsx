@@ -76,6 +76,22 @@ const FAQ: Array<{ question: string; answer: React.ReactNode }> = [
     ),
   },
   {
+    question: "İki adımlı doğrulama nedir, nasıl açılır?",
+    answer: (
+      <div className="flex flex-col gap-2">
+        <p>
+          Açıkken girişte şifrene ek olarak telefonundaki doğrulama uygulamasının (Google Authenticator, Microsoft
+          Authenticator, 1Password vb.) ürettiği 6 haneli kod istenir; şifren ele geçse bile hesabına girilemez.
+          Ayarlar sayfasındaki İki adımlı doğrulama bölümünden açabilirsin.
+        </p>
+        <p>
+          Kurulumda verilen kurtarma kodlarını güvenli bir yere kaydet: telefonuna ulaşamazsan her biri girişte bir
+          kez kullanılabilir. İkisini de kaybedersen iletişim sayfasındaki adrese hesabına kayıtlı e-postadan yaz.
+        </p>
+      </div>
+    ),
+  },
+  {
     question: "KVKK başvurusu nasıl yapılır?",
     answer: (
       <div className="flex flex-col gap-2">

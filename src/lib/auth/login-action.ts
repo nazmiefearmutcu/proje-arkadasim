@@ -10,8 +10,11 @@ import { safeNextPath } from "./guards";
 import { hashPassword, verifyPassword } from "./password";
 import { generateToken } from "./tokens";
 import { loginSchema } from "./schemas";
+import { createLoginChallenge } from "./two-factor/service";
 
 const WRONG_CREDENTIALS = "E-posta veya şifre hatalı.";
+/** Şifresi doğru girilen, iki adımlı doğrulaması açık hesabın kod sayfası. */
+const TWO_FACTOR_LOGIN_PATH = "/giris/iki-adim";
 
 // Kullanıcı yokken de aynı süre harcamak için bir kez üretilen rastgele özet (kullanıcı varlığını gizler).
 let dummyHash: Promise<string> | null = null;
@@ -63,7 +66,14 @@ export async function loginAction(
 
   const user = await db.user.findUnique({
     where: { email },
-    select: { id: true, passwordHash: true, verificationStatus: true, role: true },
+    select: {
+      id: true,
+      passwordHash: true,
+      verificationStatus: true,
+      role: true,
+      twoFactorEnabledAt: true,
+      twoFactorSecret: true,
+    },
   });
   if (!user) {
     await verifyPassword(password, await getDummyHash());
@@ -75,16 +85,11 @@ export async function loginAction(
   const userAgent = (h.get("user-agent") ?? "").slice(0, 200);
   const valid = await verifyPassword(password, user.passwordHash);
 
-  await db.loginEvent.create({
-    data: { userId: user.id, ip, userAgent, success: valid },
-  });
-
   if (!valid) {
+    await db.loginEvent.create({ data: { userId: user.id, ip, userAgent, success: false } });
     countFailure();
     return fail(WRONG_CREDENTIALS);
   }
-
-  await createSession(user.id);
 
   // Editör kendi paneline gider. Doğrulanmamış kullanıcı ana sayfaya düşmesin: belge adımına yönlendirilir.
   const target =
@@ -93,5 +98,15 @@ export async function loginAction(
       : user.verificationStatus !== "VERIFIED" && next === "/"
         ? "/dogrulama"
         : next;
+
+  // İki adımlı doğrulama açıksa oturum henüz açılmaz: kod sayfasına gidilir. Giriş kaydı kod
+  // doğrulanınca (ya da hatalı kodda) yazılır.
+  if (user.twoFactorEnabledAt && user.twoFactorSecret) {
+    await createLoginChallenge(user.id, target);
+    redirect(TWO_FACTOR_LOGIN_PATH);
+  }
+
+  await db.loginEvent.create({ data: { userId: user.id, ip, userAgent, success: true } });
+  await createSession(user.id);
   redirect(target);
 }
