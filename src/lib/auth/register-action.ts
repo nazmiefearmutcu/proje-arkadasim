@@ -5,7 +5,7 @@ import { LEGAL_VERSION } from "@/config/legal";
 import { db } from "@/lib/db";
 import { fail, zodFieldErrors, type ActionResult } from "@/lib/action-result";
 import { LIMITS, clientIp, rateLimit } from "@/lib/rate-limit";
-import { toSearchText } from "@/lib/tr";
+import { profileSearchText } from "@/lib/profile-search";
 import { createSession } from "./session";
 import { hashPassword } from "./password";
 import { registerSchema } from "./schemas";
@@ -23,8 +23,7 @@ export async function registerAction(
   formData: FormData,
 ): Promise<ActionResult> {
   const parsed = registerSchema.safeParse({
-    firstName: String(formData.get("firstName") ?? ""),
-    lastName: String(formData.get("lastName") ?? ""),
+    preferredName: formData.get("preferredName"),
     email: String(formData.get("email") ?? ""),
     username: String(formData.get("username") ?? ""),
     password: String(formData.get("password") ?? ""),
@@ -70,11 +69,12 @@ export async function registerAction(
         data: {
           email: data.email,
           passwordHash,
-          firstName: data.firstName,
-          lastName: data.lastName,
+          firstName: "",
+          lastName: "",
+          preferredName: data.preferredName,
           username: data.username,
           verificationStatus: "UNVERIFIED",
-          searchText: toSearchText(data.firstName, data.lastName, data.username),
+          searchText: profileSearchText(data),
         },
         select: { id: true },
       });

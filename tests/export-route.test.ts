@@ -26,7 +26,7 @@ describe("GET /api/me/export", () => {
   });
 
   it("profili ve doğrulama kayıtlarını içerir; parola özeti, belge parmak izi ve maskeli metni içermez", async () => {
-    const user = await createUser({ passwordHash: PASSWORD_HASH, firstName: "Ayşe", lastName: "Nur" });
+    const user = await createUser({ passwordHash: PASSWORD_HASH, firstName: "Ayşe", lastName: "Nur", preferredName: "Mavi" });
     await db.verificationAttempt.create({
       data: {
         userId: user.id,
@@ -65,12 +65,16 @@ describe("GET /api/me/export", () => {
     const json = JSON.parse(text) as {
       exportedAt: string;
       notes: string;
-      profile: { email: string; firstName: string };
+      profile: { email: string; preferredName: string };
+      verificationIdentity: { firstName: string; lastName: string };
       verificationAttempts: Array<{ status: string; documentType: string; extractedFields: { university: string } }>;
       consents: Array<{ type: string; granted: boolean }>;
     };
     expect(json.profile.email).toBe(user.email);
-    expect(json.profile.firstName).toBe("Ayşe");
+    expect(json.profile.preferredName).toBe("Mavi");
+    expect(json.profile).not.toHaveProperty("firstName");
+    expect(json.profile).not.toHaveProperty("lastName");
+    expect(json.verificationIdentity).toEqual({ firstName: "Ayşe", lastName: "Nur" });
     expect(json.verificationAttempts).toHaveLength(1);
     expect(json.verificationAttempts[0]?.status).toBe("MANUAL_REVIEW");
     expect(json.verificationAttempts[0]?.documentType).toBe("OGRENCI_BELGESI");

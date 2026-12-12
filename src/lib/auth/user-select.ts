@@ -6,8 +6,7 @@ import type { Prisma } from "@prisma/client";
 export const currentUserSelect = {
   id: true,
   email: true,
-  firstName: true,
-  lastName: true,
+  preferredName: true,
   username: true,
   avatarPath: true,
   role: true,

@@ -21,6 +21,7 @@ export interface AccountExport {
   exportedAt: string;
   notes: string;
   profile: Record<string, unknown>;
+  verificationIdentity: { firstName: string; lastName: string } | null;
   consents: unknown[];
   verificationAttempts: unknown[];
   loginEvents: unknown[];
@@ -47,6 +48,7 @@ export async function buildAccountExport(userId: string, now: Date = new Date())
     select: {
       id: true,
       email: true,
+      preferredName: true,
       firstName: true,
       lastName: true,
       username: true,
@@ -245,16 +247,19 @@ export async function buildAccountExport(userId: string, now: Date = new Date())
     }),
   ]);
 
+  // Sadece hesap sahibinin özel veri dökümünde, profil bilgilerinden ayrı tutulur.
+  const { firstName, lastName, ...profile } = user;
   return {
     exportedAt: now.toISOString(),
     notes: EXPORT_NOTES,
     profile: {
-      ...user,
+      ...profile,
       skills: parseList(user.skillsJson),
       interests: parseList(user.interestsJson),
       skillsJson: undefined,
       interestsJson: undefined,
     },
+    verificationIdentity: firstName || lastName ? { firstName, lastName } : null,
     consents,
     verificationAttempts: attempts.map((attempt) => ({
       ...attempt,

@@ -1,36 +1,5 @@
 import { db } from "@/lib/db";
 
-export interface PersonName {
-  firstName: string;
-  lastName: string;
-}
-
-export interface Viewer {
-  verificationStatus: string;
-  role?: string;
-}
-
-/** Tam ad: "Ayşe Nur Kılıç". */
-export function fullName(person: PersonName): string {
-  return `${person.firstName} ${person.lastName}`.trim();
-}
-
-/**
- * Görüntüleyiciye göre ad. Doğrulanmış kullanıcılar ve yöneticiler tam adı görür; diğerleri
- * soyadın her parçasının baş harfini görür ("Ayşe Nur K. Ö.").
- */
-export function displayName(person: PersonName, viewer: Viewer | null): string {
-  const canSeeFull = viewer !== null && (viewer.verificationStatus === "VERIFIED" || viewer.role === "ADMIN");
-  if (canSeeFull) return fullName(person);
-
-  const initials = person.lastName
-    .split(/\s+/)
-    .filter((part) => part.length > 0)
-    .map((part) => `${(Array.from(part)[0] ?? "").toLocaleUpperCase("tr-TR")}.`);
-
-  return [person.firstName.trim(), ...initials].filter((part) => part.length > 0).join(" ");
-}
-
 /** İki yönlü engel varsa true. */
 export async function isBlockedEitherWay(aId: string, bId: string): Promise<boolean> {
   const block = await db.block.findFirst({

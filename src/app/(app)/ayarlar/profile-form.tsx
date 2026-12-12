@@ -17,14 +17,15 @@ import {
   FACULTY_MAX,
   GRADUATION_YEAR_MIN,
   INTERESTS_MAX,
+  PREFERRED_NAME_MAX,
   SKILLS_MAX,
 } from "@/lib/settings/limits";
 import { updateProfileAction } from "@/lib/settings/actions";
 import { ChipInput } from "./chip-input";
 
 export interface ProfileFormProps {
-  firstName: string;
-  lastName: string;
+  preferredName: string | null;
+  username: string;
   verified: boolean;
   academicStatus: string | null;
   university: string | null;
@@ -46,12 +47,13 @@ const CLASS_YEARS = Array.from({ length: CLASS_YEAR_MAX }, (_, index) => index +
 // değiştirilemez (/dogrulama doğrulanmış kullanıcıya yükleme alanı göstermez).
 const DOCUMENT_FIELD_HINT = "Belgenden alındı; buradan değiştirilemez. Hatalıysa KVKK başvuru adresine yaz.";
 
-/** Profil formu. Ad, soyad ve üniversite yalnız okunur; eğitim alanları yalnız doğrulanmış hesapta düzenlenir. */
+/** Tercih edilen isim her zaman düzenlenebilir. Eğitim alanları yalnız doğrulanmış hesapta düzenlenir. */
 export function ProfileForm(props: ProfileFormProps) {
   const [state, action, pending] = useActionState<ActionResult | null, FormData>(updateProfileAction, null);
 
   // Denetimler kontrollü tutulur: form gönderildikten sonra React'in form sıfırlaması kayıtlı
   // değerleri eski başlangıç değerine geri döndürmez.
+  const [preferredName, setPreferredName] = useState(props.preferredName ?? "");
   const [bio, setBio] = useState(props.bio);
   const [city, setCity] = useState(props.city);
   const [lookingForProject, setLookingForProject] = useState(props.lookingForProject);
@@ -73,15 +75,21 @@ export function ProfileForm(props: ProfileFormProps) {
 
   return (
     <form action={action} className="flex flex-col gap-5" noValidate>
-      <div className="flex flex-col gap-3">
-        <p className="t-meta text-ink-3">Ad ve soyad belgeyle eşleştiği için değiştirilemez.</p>
-        <Field id="firstName" label="Ad">
-          <Input id="firstName" value={props.firstName} readOnly aria-readonly="true" />
-        </Field>
-        <Field id="lastName" label="Soyad">
-          <Input id="lastName" value={props.lastName} readOnly aria-readonly="true" />
-        </Field>
-      </div>
+      <Field
+        id="preferredName"
+        label="Tercih edilen isim"
+        hint="Herkes seni bu isimle görür. Boş bırakırsan kullanıcı adın görünür. Bu değişiklik belge doğrulamanı etkilemez."
+        error={errors.preferredName}
+      >
+        <Input
+          name="preferredName"
+          autoComplete="nickname"
+          placeholder={props.username}
+          maxLength={PREFERRED_NAME_MAX}
+          value={preferredName}
+          onChange={(event) => setPreferredName(event.target.value)}
+        />
+      </Field>
 
       <Field id="bio" label="Biyografi" hint={`${bio.length}/${BIO_MAX} karakter`} error={errors.bio}>
         <Textarea

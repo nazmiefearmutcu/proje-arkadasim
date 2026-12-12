@@ -15,8 +15,8 @@ import { fail, ok, type ActionResult } from "@/lib/action-result";
 import { hasActiveConsent, recordConsent } from "@/lib/consent";
 import { db } from "@/lib/db";
 import { toListJson } from "@/lib/json-fields";
+import { profileSearchText } from "@/lib/profile-search";
 import { passwordCheckLimited } from "./password-check";
-import { toSearchText } from "@/lib/tr";
 import { INTERESTS_MAX, SKILLS_MAX } from "./limits";
 import { deleteAccountSchema, parseProfileForm, passwordFormSchema, readText } from "./validation";
 
@@ -30,7 +30,7 @@ function normalizeUsernameConfirm(value: string): string {
   return value.startsWith("@") ? value.slice(1) : value;
 }
 
-/** Profil: ad, soyad ve üniversite değiştirilemez; eğitim alanları yalnız doğrulanmış hesapta yazılır. */
+/** Tercih edilen isim bağımsızdır. Kimlikteki ad soyad ve üniversite buradan değiştirilemez. */
 export async function updateProfileAction(
   _prev: ActionResult | null,
   formData: FormData,
@@ -48,26 +48,22 @@ export async function updateProfileAction(
   if (!parsed.ok) return fail(parsed.error, parsed.fieldErrors);
   const input = parsed.data;
 
+  // Eski formlarda alan yoksa kayıtlı ismi koru. Kullanıcının boş gönderdiği alan ise tercihi kaldırır.
+  const preferredName = formData.has("preferredName") ? input.preferredName : viewer.preferredName;
   const faculty = verified ? input.faculty : viewer.faculty;
   const department = verified ? input.department : viewer.department;
 
-  const data: Prisma.UserUncheckedUpdateInput = {
-    bio: input.bio,
+  const profile = {
+    preferredName,
     city: input.city,
     skillsJson: toListJson(input.skills, SKILLS_MAX),
     interestsJson: toListJson(input.interests, INTERESTS_MAX),
+  };
+  const data: Prisma.UserUncheckedUpdateInput = {
+    ...profile,
+    bio: input.bio,
     lookingForProject: input.lookingForProject,
-    searchText: toSearchText(
-      viewer.firstName,
-      viewer.lastName,
-      viewer.username,
-      viewer.university,
-      faculty,
-      department,
-      input.skills,
-      input.interests,
-      input.city,
-    ),
+    searchText: profileSearchText({ ...viewer, ...profile, faculty, department }),
   };
 
   if (verified) {
@@ -80,8 +76,12 @@ export async function updateProfileAction(
   }
 
   await db.user.update({ where: { id: viewer.id }, data });
-  revalidatePath("/ayarlar");
-  revalidatePath(`/u/${viewer.username}`);
+  if (preferredName !== viewer.preferredName) {
+    revalidatePath("/", "layout");
+  } else {
+    revalidatePath("/ayarlar");
+    revalidatePath(`/u/${viewer.username}`);
+  }
   return ok();
 }
 

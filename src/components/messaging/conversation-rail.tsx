@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { focusRing } from "@/components/ui/styles";
 import { cn } from "@/lib/cn";
-import type { Viewer } from "@/lib/permissions";
 import { listConversations } from "@/lib/messaging/service";
 import { ConversationItem } from "./conversation-list";
 
@@ -9,10 +8,10 @@ import { ConversationItem } from "./conversation-list";
  * Masaüstü (lg) mesaj sayfalarının sol paneli: sohbet listesi ve istekler bağlantısı.
  * Telefonda gösterilmez; orada liste /mesajlar sayfasının kendisidir.
  */
-export async function ConversationRail({ viewer, activeId }: { viewer: Viewer & { id: string }; activeId?: string }) {
+export async function ConversationRail({ viewerId, activeId }: { viewerId: string; activeId?: string }) {
   const [chats, requests] = await Promise.all([
-    listConversations(viewer.id, "chats"),
-    listConversations(viewer.id, "requests"),
+    listConversations(viewerId, "chats"),
+    listConversations(viewerId, "requests"),
   ]);
 
   return (
@@ -34,7 +33,7 @@ export async function ConversationRail({ viewer, activeId }: { viewer: Viewer & 
       ) : (
         <ul className="flex min-h-0 flex-1 flex-col overflow-y-auto p-2">
           {chats.map((row) => (
-            <ConversationItem key={row.id} row={row} viewer={viewer} active={row.id === activeId} compact />
+            <ConversationItem key={row.id} row={row} active={row.id === activeId} compact />
           ))}
         </ul>
       )}

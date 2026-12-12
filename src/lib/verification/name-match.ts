@@ -1,5 +1,17 @@
 import { foldTr } from "@/lib/tr";
 
+export interface VerificationName {
+  firstName: string;
+  lastName: string;
+}
+
+export function verificationNameFromForm(form: FormData): VerificationName {
+  return {
+    firstName: String(form.get("firstName") ?? ""),
+    lastName: String(form.get("lastName") ?? ""),
+  };
+}
+
 /** İki dize arasındaki Levenshtein (düzenleme) uzaklığı. */
 export function levenshtein(a: string, b: string): number {
   if (a === b) return 0;
@@ -25,7 +37,7 @@ function tokenMatches(token: string, name: string, fuzzy: boolean): boolean {
 }
 
 /**
- * Metinde kayıtlı adın eşleşip eşleşmediğini söyler (spec §5.1 adım 4).
+ * Metinde doğrulama için girilen adın eşleşip eşleşmediğini söyler (spec §5.1 adım 4).
  * Soyadın bütün parçaları ve adın en az bir parçası bulunmalıdır. Karşılaştırma
  * Türkçe katlanmış (foldTr) biçimde yapılır. `fuzzy` açıkken ≥ 4 harfli parçalarda
  * Levenshtein ≤ 1 tolerans tanınır (OCR gürültüsü için).

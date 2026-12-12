@@ -4,6 +4,7 @@ import Link from "next/link";
 import { startTransition, useActionState, useState, type FormEvent, type ReactNode } from "react";
 import { registerAction } from "@/lib/auth/register-action";
 import { registerAccountSchema } from "@/lib/auth/schemas";
+import { PREFERRED_NAME_MAX } from "@/lib/settings/limits";
 import { zodFieldErrors, type ActionResult } from "@/lib/action-result";
 import { AI_CONSENT_STATEMENT, AI_PROVIDER, LEGAL } from "@/config/legal";
 import { AiConsentTextLink } from "@/components/legal/ai-consent-link";
@@ -15,13 +16,12 @@ import { focusRing } from "@/components/ui/styles";
 import { cn } from "@/lib/cn";
 import { FormAlert } from "./form-alert";
 
-const ACCOUNT_KEYS = ["firstName", "lastName", "email", "username", "password", "passwordRepeat"] as const;
+const ACCOUNT_KEYS = ["preferredName", "email", "username", "password", "passwordRepeat"] as const;
 type AccountKey = (typeof ACCOUNT_KEYS)[number];
 type AccountValues = Record<AccountKey, string>;
 
 const EMPTY_VALUES: AccountValues = {
-  firstName: "",
-  lastName: "",
+  preferredName: "",
   email: "",
   username: "",
   password: "",
@@ -167,34 +167,21 @@ export function RegisterForm({ aiReview = false }: { aiReview?: boolean }) {
         <div className="flex flex-col gap-5">
           {generalError ? <FormAlert tone="danger">{generalError}</FormAlert> : null}
 
-          <div className="grid gap-5 sm:grid-cols-2">
-            <Field
-              id="reg-first-name"
-              label="Ad"
-              hint="Belgendeki adla birebir aynı yaz; doğrulamada eşleştirilecek."
-              error={errorFor("firstName")}
-            >
-              <Input
-                name="firstName"
-                autoComplete="given-name"
-                value={values.firstName}
-                onChange={(event) => setValue("firstName", event.target.value)}
-              />
-            </Field>
-            <Field
-              id="reg-last-name"
-              label="Soyad"
-              hint="Belgendeki adla birebir aynı yaz; doğrulamada eşleştirilecek."
-              error={errorFor("lastName")}
-            >
-              <Input
-                name="lastName"
-                autoComplete="family-name"
-                value={values.lastName}
-                onChange={(event) => setValue("lastName", event.target.value)}
-              />
-            </Field>
-          </div>
+          <Field
+            id="reg-preferred-name"
+            label="Tercih edilen isim"
+            hint="Herkes seni bu isimle görür. Kimliğindeki ad ve soyadı yalnızca belge doğrularken isteriz."
+            error={errorFor("preferredName")}
+          >
+            <Input
+              name="preferredName"
+              autoComplete="nickname"
+              required
+              maxLength={PREFERRED_NAME_MAX}
+              value={values.preferredName}
+              onChange={(event) => setValue("preferredName", event.target.value)}
+            />
+          </Field>
 
           <Field id="reg-email" label="E-posta" error={errorFor("email")}>
             <Input
@@ -261,7 +248,8 @@ export function RegisterForm({ aiReview = false }: { aiReview?: boolean }) {
             <p className="t-body text-ink-2">Hesabını oluşturmadan önce şunları bilmelisin:</p>
             <ul className="flex list-disc flex-col gap-2 pl-5 t-body text-ink-2">
               <li>
-                Ad, soyad, e-posta, kullanıcı adın ve belgenden çıkarılan eğitim bilgilerin işlenir.
+                Tercih ettiğin isim, kullanıcı adın ve e-posta adresin işlenir. Belge doğrulamasında
+                kimliğindeki ad, soyad ve belgendeki eğitim bilgileri de işlenir.
               </li>
               <li>
                 Verilerin {LEGAL.hostingProvider} sunucularında saklanır (konum: {LEGAL.hostingCountry}).

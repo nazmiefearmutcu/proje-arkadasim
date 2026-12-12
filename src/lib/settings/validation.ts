@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { CITIES, DEGREE_LEVELS } from "@/config/taxonomy";
 import { zodFieldErrors } from "@/lib/action-result";
+import { preferredNameSchema } from "@/lib/auth/schemas";
 import { parseList, toListJson } from "@/lib/json-fields";
 import {
   BIO_MAX,
@@ -20,6 +21,7 @@ const CITY_SET = new Set<string>(CITIES);
 const DEGREE_SET = new Set<string>(DEGREE_LEVELS.map((level) => level.value));
 
 export interface ProfileData {
+  preferredName: string | null;
   bio: string | null;
   city: string | null;
   skills: string[];
@@ -64,7 +66,7 @@ function readYear(formData: FormData, key: string): number | null {
 
 /**
  * Profil formunu doğrular. Doğrulanmamış kullanıcı için eğitim alanları hiç okunmaz; böylece
- * formda gelen değerler kayda geçmez. Üniversite, ad ve soyad bu şemanın kapsamında değildir.
+ * formda gelen değerler kayda geçmez. Üniversite ve kimlikteki ad soyad bu şemanın kapsamı dışındadır.
  *
  * Sınıf ve mezuniyet yılı isteğe bağlıdır (null olabilir): belge ya da yönetici bu alanları boş
  * bırakmış olabilir ve bu durum biyografi gibi alanların kaydını engellememelidir. Yeni seçimler
@@ -87,6 +89,7 @@ export function parseProfileForm(
   const graduationYearMax = currentYear + 1;
 
   const base = z.object({
+    preferredName: preferredNameSchema.nullable(),
     bio: z.string().trim().max(BIO_MAX, { message: `Biyografi en fazla ${BIO_MAX} karakter olabilir.` }),
     city: z
       .string()
@@ -135,7 +138,9 @@ export function parseProfileForm(
         }),
     });
 
+  const preferredName = formData.get("preferredName");
   const rawBase = {
+    preferredName: typeof preferredName === "string" && !preferredName.trim() ? null : preferredName,
     bio: readText(formData, "bio"),
     city: readText(formData, "city"),
     skills: readList(formData, "skills").map((item) => item.trim()).filter((item) => item.length > 0),
@@ -171,6 +176,7 @@ export function parseProfileForm(
   return {
     ok: true,
     data: {
+      preferredName: b.preferredName,
       bio: b.bio.length > 0 ? b.bio : null,
       city: b.city.length > 0 ? b.city : null,
       skills: parseList(toListJson(b.skills, SKILLS_MAX)),

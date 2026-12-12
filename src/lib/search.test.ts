@@ -80,11 +80,18 @@ describe("searchPeople", () => {
 
   it("matches Turkish letters folded to ASCII", async () => {
     const viewer = await createUser();
-    const person = await createUser({ firstName: "Işık", lastName: "Yılmaz", username: "isikyilmaz" });
+    const person = await createUser({
+      firstName: "Serap", lastName: "Karagöz", preferredName: "Işık", username: "deniz42",
+    });
 
     const results = await searchPeople("isik", viewer.id);
     expect(results.map((item) => item.person.id)).toEqual([person.id]);
     expect(results[0].person.verified).toBe(true);
+    expect(results[0].person.preferredName).toBe("Işık");
+    expect(results[0].person).not.toHaveProperty("firstName");
+    expect(results[0].person).not.toHaveProperty("lastName");
+    expect(await searchPeople("serap", viewer.id)).toEqual([]);
+    expect(await searchPeople("karagoz", viewer.id)).toEqual([]);
   });
 
   it("excludes unverified users", async () => {

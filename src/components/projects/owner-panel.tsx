@@ -11,6 +11,7 @@ import {
   setProjectStatusAction,
 } from "@/lib/projects/actions";
 import type { PersonSummary } from "@/lib/dto";
+import { displayName } from "@/lib/display-name";
 import { UserRow } from "@/components/common/user-row";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
@@ -25,8 +26,6 @@ import { useRunAction } from "./use-run-action";
 
 export interface OwnerPanelPerson {
   person: PersonSummary;
-  /** Görüntüleyiciye göre ad (sahip doğrulanmış olduğundan tam ad). */
-  name: string;
 }
 
 export interface OwnerPanelProps {
@@ -64,7 +63,7 @@ export function OwnerPanel({ projectId, status, roles, requests, invites, member
             <ul className="flex flex-col divide-y divide-line">
               {requests.map((request) => (
                 <li key={request.id} className="flex flex-col gap-2 py-2">
-                  <UserRow person={request.person} name={request.name} />
+                  <UserRow person={request.person} />
                   <div className="flex flex-wrap items-center gap-2">
                     {request.roleTitle ? <Chip>{request.roleTitle}</Chip> : <Chip>Beceri fark etmez</Chip>}
                   </div>
@@ -110,7 +109,6 @@ export function OwnerPanel({ projectId, status, roles, requests, invites, member
               <li key={invite.id} className="flex flex-col gap-1">
                 <UserRow
                   person={invite.person}
-                  name={invite.name}
                   reason={invite.roleTitle ? `Rol: ${invite.roleTitle}` : "Beceri fark etmez"}
                   action={
                     <Button
@@ -143,14 +141,13 @@ export function OwnerPanel({ projectId, status, roles, requests, invites, member
               <li key={member.userId}>
                 <UserRow
                   person={member.person}
-                  name={member.name}
                   reason={member.roleTitle ?? "Ekip üyesi"}
                   action={
                     <Button
                       variant="ghost"
                       disabled={isPending}
                       onClick={() => {
-                        if (window.confirm(`${member.name} ekipten çıkarılsın mı?`)) {
+                        if (window.confirm(`${displayName(member.person)} ekipten çıkarılsın mı?`)) {
                           run(() => removeMemberAction(projectId, member.userId));
                         }
                       }}
@@ -206,11 +203,6 @@ interface InvitePanelProps {
   onClose: () => void;
 }
 
-interface SearchHit {
-  person: PersonSummary;
-  name: string;
-}
-
 const SEARCH_DELAY_MS = 300;
 
 /**
@@ -220,10 +212,10 @@ const SEARCH_DELAY_MS = 300;
  */
 function InvitePanel({ projectId, roles, onClose }: InvitePanelProps) {
   const [query, setQuery] = useState("");
-  const [hits, setHits] = useState<SearchHit[]>([]);
+  const [hits, setHits] = useState<PersonSummary[]>([]);
   const [searching, setSearching] = useState(false);
   const [searchError, setSearchError] = useState<string | null>(null);
-  const [selected, setSelected] = useState<SearchHit | null>(null);
+  const [selected, setSelected] = useState<PersonSummary | null>(null);
   const [roleId, setRoleId] = useState("");
   const [message, setMessage] = useState("");
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -247,7 +239,7 @@ function InvitePanel({ projectId, roles, onClose }: InvitePanelProps) {
     if (current !== sequence.current) return;
     setSearching(false);
     if (result.ok) {
-      setHits((result.data ?? []).map((person) => ({ person, name: `${person.firstName} ${person.lastName}` })));
+      setHits(result.data ?? []);
     } else {
       setHits([]);
       setSearchError(result.error);
@@ -284,9 +276,9 @@ function InvitePanel({ projectId, roles, onClose }: InvitePanelProps) {
       ) : selected ? (
         <form action={inviteAction} className="flex flex-col gap-4">
           <input type="hidden" name="projectId" value={projectId} readOnly />
-          <input type="hidden" name="username" value={selected.person.username} readOnly />
+          <input type="hidden" name="username" value={selected.username} readOnly />
           <div className="flex items-center justify-between gap-2 rounded-card border border-line p-3">
-            <span className="t-label text-ink">{selected.name}</span>
+            <span className="t-label text-ink">{displayName(selected)}</span>
             <Button variant="ghost" onClick={() => setSelected(null)}>
               Değiştir
             </Button>
@@ -322,7 +314,7 @@ function InvitePanel({ projectId, roles, onClose }: InvitePanelProps) {
         </form>
       ) : (
         <div className="flex flex-col gap-3">
-          <Field id="invite-search" label="Kullanıcı ara" hint="Ad, soyad ya da kullanıcı adı. En az 2 karakter.">
+          <Field id="invite-search" label="Kullanıcı ara" hint="Tercih edilen isim ya da kullanıcı adı. En az 2 karakter.">
             <Input
               value={query}
               onChange={(event) => onQueryChange(event.target.value)}
@@ -343,10 +335,9 @@ function InvitePanel({ projectId, roles, onClose }: InvitePanelProps) {
             {hits.length > 0 ? (
               <ul className="flex flex-col divide-y divide-line">
                 {hits.map((hit) => (
-                  <li key={hit.person.id}>
+                  <li key={hit.id}>
                     <UserRow
-                      person={hit.person}
-                      name={hit.name}
+                      person={hit}
                       action={
                         <Button variant="secondary" onClick={() => setSelected(hit)}>
                           Seç

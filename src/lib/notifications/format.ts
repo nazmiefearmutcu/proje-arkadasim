@@ -1,4 +1,5 @@
 import type { NotificationType } from "@/lib/notify";
+import { displayName } from "@/lib/display-name";
 
 // Bildirim metni, hedef adresi ve simgesi. Saf fonksiyon: sayfa ve yönlendirme rotası kullanır.
 // Aktör ya da proje silinmişse (ilişki boş) genel bir metin ve /bildirimler adresi döner.
@@ -17,7 +18,7 @@ export type NotificationIcon =
 export interface FormattableNotification {
   type: string;
   data: Record<string, unknown>;
-  actor?: { firstName: string; lastName: string; username: string } | null;
+  actor?: { preferredName: string | null; username: string } | null;
   project?: { id: string; title: string } | null;
   conversationId?: string | null;
 }
@@ -63,7 +64,7 @@ export function formatNotification(notification: FormattableNotification): Forma
   const icon = ICON_BY_TYPE[notification.type as NotificationType] ?? "project";
   const { actor = null, project = null, conversationId = null, data } = notification;
 
-  const name = actor ? `${actor.firstName} ${actor.lastName}`.trim() : "";
+  const name = actor ? displayName(actor) : "";
   const profileHref = actor ? `/u/${actor.username}` : null;
   const projectHref = project ? `/projeler/${project.id}` : null;
   const projectTitle = project ? `“${project.title}”` : "";

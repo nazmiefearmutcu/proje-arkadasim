@@ -1,7 +1,7 @@
 import { Prisma } from "@prisma/client";
 import { getDisciplineGroup, isDisciplineGroupId } from "@/config/taxonomy";
 import { db } from "@/lib/db";
-import { toPersonSummary, type PersonSummary } from "@/lib/dto";
+import { personSummarySelect, toPersonSummary, type PersonRow, type PersonSummary } from "@/lib/dto";
 import { parseList } from "@/lib/json-fields";
 import { notify } from "@/lib/notify";
 import { foldTr } from "@/lib/tr";
@@ -136,32 +136,13 @@ export function scoreCandidate(
 // ---------------------------------------------------------------------------
 
 const PROFILE_SELECT = {
-  id: true,
-  username: true,
-  firstName: true,
-  lastName: true,
-  avatarPath: true,
-  university: true,
-  department: true,
-  disciplineGroup: true,
-  academicStatus: true,
-  verificationStatus: true,
+  ...personSummarySelect,
   city: true,
   interestsJson: true,
   lookingForProject: true,
 } as const;
 
-interface ProfileRow {
-  id: string;
-  username: string;
-  firstName: string;
-  lastName: string;
-  avatarPath: string | null;
-  university: string | null;
-  department: string | null;
-  disciplineGroup: string | null;
-  academicStatus: string | null;
-  verificationStatus: string;
+interface ProfileRow extends PersonRow {
   city: string | null;
   interestsJson: string;
   lookingForProject: boolean;

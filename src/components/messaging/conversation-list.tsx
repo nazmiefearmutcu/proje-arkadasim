@@ -3,7 +3,7 @@ import { Avatar } from "@/components/ui/avatar";
 import { Chip } from "@/components/ui/chip";
 import { focusRing } from "@/components/ui/styles";
 import { cn } from "@/lib/cn";
-import { displayName, type Viewer } from "@/lib/permissions";
+import { displayName } from "@/lib/display-name";
 import type { ConversationRow } from "@/lib/messaging/service";
 import { relativeTimeTr } from "@/lib/time";
 import { RequestActions } from "./request-actions";
@@ -11,18 +11,16 @@ import { RequestActions } from "./request-actions";
 /** Sohbet satırı: avatar, ad, önizleme, zaman. Okunmamışsa ad kalın ve tükenmez noktası görünür. */
 export function ConversationItem({
   row,
-  viewer,
   active = false,
   compact = false,
 }: {
   row: ConversationRow;
-  viewer: Viewer;
   /** Masaüstü kenar listesinde açık olan sohbet. */
   active?: boolean;
   /** Kenar listesi için yatay iç boşluklu satır. */
   compact?: boolean;
 }) {
-  const name = displayName(row.other, viewer);
+  const name = displayName(row.other);
   const pendingRequest = row.status !== "ACTIVE" && row.isInitiator;
 
   return (
@@ -69,8 +67,8 @@ export function ConversationItem({
 }
 
 /** Gelen istek satırı: ilk mesajın tamamı (en çok üç satır) ve Kabul / Reddet. */
-export function RequestItem({ row, viewer }: { row: ConversationRow; viewer: Viewer }) {
-  const name = displayName(row.other, viewer);
+export function RequestItem({ row }: { row: ConversationRow }) {
+  const name = displayName(row.other);
 
   return (
     <li className="flex flex-col gap-3 py-4">

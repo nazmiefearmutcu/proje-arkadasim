@@ -64,7 +64,7 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
       conversationId: true,
       readAt: true,
       createdAt: true,
-      actor: { select: { firstName: true, lastName: true, username: true } },
+      actor: { select: { preferredName: true, username: true } },
       project: { select: { id: true, title: true } },
     },
   });

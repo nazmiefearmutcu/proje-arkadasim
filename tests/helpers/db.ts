@@ -1,5 +1,5 @@
 import { db } from "@/lib/db";
-import { toSearchText } from "@/lib/tr";
+import { profileSearchText } from "@/lib/profile-search";
 import type { Prisma } from "@prisma/client";
 
 /** Tüm tabloların satırlarını siler (yabancı anahtar sırasına göre). Her testten önce çağrılır. */
@@ -41,6 +41,7 @@ export async function createUser(
   const unique = `${Date.now().toString(36)}${userCounter}${Math.random().toString(36).slice(2, 7)}`;
   const firstName = overrides.firstName ?? "Ayşe";
   const lastName = overrides.lastName ?? "Nur";
+  const preferredName = overrides.preferredName ?? null;
   const username = overrides.username ?? `kullanici${unique}`;
 
   return db.user.create({
@@ -49,6 +50,7 @@ export async function createUser(
       passwordHash: "test-hash",
       firstName,
       lastName,
+      preferredName,
       username,
       verificationStatus: "VERIFIED",
       verifiedAt: new Date(),
@@ -58,7 +60,7 @@ export async function createUser(
       disciplineGroup: "yazilim",
       ...overrides,
       searchText:
-        overrides.searchText ?? toSearchText(firstName, lastName, username),
+        overrides.searchText ?? profileSearchText({ ...overrides, preferredName, username }),
     },
   });
 }

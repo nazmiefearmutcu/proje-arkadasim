@@ -26,7 +26,7 @@ export const REASON_REVIEW = "Belgen editörlerimiz tarafından incelenecek. Son
 export const REASON_NOT_EDUCATION =
   "Yüklediğin dosya öğrenci belgesi veya mezun belgesi gibi görünmüyor. e-Devlet'ten aldığın belgeyi yükle.";
 export const REASON_NAME_MISMATCH =
-  "Belgedeki ad ve soyad hesabındaki adla eşleşmedi. Adını belgendeki gibi düzeltip tekrar dene.";
+  "Girdiğin ad ve soyad belgenle eşleşmedi. Kimliğindeki ad ve soyadı kontrol edip tekrar dene.";
 export const REASON_STUDENT_TOO_OLD =
   "Öğrenci belgen 6 aydan eski. e-Devlet'ten güncel tarihli bir belge al ve tekrar yükle.";
 export const REASON_UNVERIFIED = "Belgen doğrulanamadı. Daha net bir kopya veya e-Devlet PDF'i yükle.";

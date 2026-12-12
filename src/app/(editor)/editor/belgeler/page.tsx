@@ -7,6 +7,7 @@ import { documentReuseByAttempt } from "@/lib/admin/document-reuse";
 import { requireAdmin } from "@/lib/auth/guards";
 import { cn } from "@/lib/cn";
 import { db } from "@/lib/db";
+import { displayName } from "@/lib/display-name";
 import { parseList, parseObject } from "@/lib/json-fields";
 import { relativeTimeTr } from "@/lib/time";
 import { adminMetadata } from "@/lib/admin/metadata";
@@ -71,7 +72,7 @@ export default async function Page() {
         extractedJson: true,
         maskedText: true,
         createdAt: true,
-        user: { select: { firstName: true, lastName: true, username: true, email: true } },
+        user: { select: { preferredName: true, username: true, email: true } },
       },
     }),
     db.verificationAttempt.count({ where: { status: "MANUAL_REVIEW" } }),
@@ -102,7 +103,7 @@ export default async function Page() {
           {items.map((item) => {
             const redFlags = parseList(item.redFlagsJson);
             const profile = parseObject<StoredProfile>(item.extractedJson, {});
-            const name = `${item.user.firstName} ${item.user.lastName}`.trim();
+            const name = displayName(item.user);
             const reuse = reuseByAttempt.get(item.id);
             const ownDocument = item.userId === admin.id;
             return (

@@ -41,8 +41,7 @@ function unique(): string {
 function formFor(overrides: Record<string, string | boolean> = {}) {
   const id = unique();
   const fields: Record<string, string | boolean> = {
-    firstName: "Ayşe",
-    lastName: "Nur Öztürk",
+    preferredName: "  Işık_42  ",
     email: `ayse-${id}@ornek.test`,
     username: `ayse${id}`,
     password: "Guvenli2026pw",
@@ -86,7 +85,10 @@ describe("registerAction", () => {
     const user = await db.user.findUniqueOrThrow({ where: { email } });
     expect(user.verificationStatus).toBe("UNVERIFIED");
     expect(user.passwordHash).not.toBe("Guvenli2026pw");
-    expect(user.searchText).toContain("ayse");
+    expect(user.preferredName).toBe("Işık_42");
+    expect(user.firstName).toBe("");
+    expect(user.lastName).toBe("");
+    expect(user.searchText).toBe(`isik 42 ${user.username}`);
     expect(jar.has(SESSION_COOKIE)).toBe(true);
 
     const consents = await db.consent.findMany({ where: { userId: user.id } });
@@ -142,8 +144,17 @@ describe("registerAction", () => {
     expect(await db.user.count({ where: { email: form.get("email") as string } })).toBe(0);
   });
 
-  it("ad alanında rakam varsa alan hatası döner", async () => {
-    const result = await registerAction(null, formFor({ firstName: "Ayşe2" }));
-    expect(result.ok === false && result.fieldErrors).toHaveProperty("firstName");
+  it("kimlik bilgileri kayıt sırasında gönderilse bile saklanmaz ve aranamaz", async () => {
+    const form = formFor({ preferredName: "Ada", firstName: "Mert", lastName: "Yılmaz" });
+    await redirectTarget(registerAction(null, form));
+    const user = await db.user.findUniqueOrThrow({ where: { email: form.get("email") as string } });
+    expect(user).toMatchObject({ preferredName: "Ada", firstName: "", lastName: "" });
+    expect(user.searchText).toBe(`ada ${user.username}`);
+  });
+
+  it("tercih edilen isim yoksa kimlikteki adla kayıt oluşturmaz", async () => {
+    const result = await registerAction(null, formFor({ preferredName: false, firstName: "Ece", lastName: "Ak" }));
+    expect(result.ok === false && result.fieldErrors).toHaveProperty("preferredName");
+    expect(await db.user.count()).toBe(0);
   });
 });

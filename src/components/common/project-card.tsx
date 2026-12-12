@@ -5,15 +5,13 @@ import { Avatar } from "@/components/ui/avatar";
 import { focusRing } from "@/components/ui/styles";
 import { cn } from "@/lib/cn";
 import type { ProjectCardData } from "@/lib/dto";
-import { displayName } from "@/lib/permissions";
+import { displayName } from "@/lib/display-name";
 import { relativeTimeTr } from "@/lib/time";
 import { RoleStrip } from "./role-strip";
 import { VerifiedLine } from "./verified-stamp";
 
 export interface ProjectCardProps {
   project: ProjectCardData;
-  /** Görüntüleyen kullanıcı; misafirse null. Ad gösterimi buna göre seçilir. */
-  viewer: { verificationStatus: string; role?: string } | null;
 }
 
 const MAX_VISIBLE_STRIPS = 3;
@@ -29,10 +27,10 @@ function roleCounts(open: number, full: number): string {
  * becerinin "Başvur" bağlantısı proje sayfasına gider; karşılığı bulunan beceri gri kutu olur. Kartta
  * bölüm gösterilmez: önemli olan beceridir.
  */
-export function ProjectCard({ project, viewer }: ProjectCardProps) {
+export function ProjectCard({ project }: ProjectCardProps) {
   const closed = project.status === "CLOSED";
   const { owner } = project;
-  const ownerName = displayName(owner, viewer);
+  const ownerName = displayName(owner);
   const href = `/projeler/${project.id}`;
   const strips = project.roles.slice(0, MAX_VISIBLE_STRIPS);
   const hiddenCount = project.roles.length - strips.length;
@@ -66,7 +64,7 @@ export function ProjectCard({ project, viewer }: ProjectCardProps) {
             />
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                <span className="text-[14px] font-[600] text-ink">{ownerName}</span>
+                <span className="text-[14px] font-[600] text-ink [overflow-wrap:anywhere]">{ownerName}</span>
                 {owner.verified ? <VerifiedLine academicStatus={owner.academicStatus} /> : null}
               </div>
               {owner.university ? <p className="truncate text-[12px] text-ink-2">{owner.university}</p> : null}

@@ -9,10 +9,9 @@ import type { ActionResult } from "@/lib/action-result";
 import { getCurrentUser, isAdmin } from "@/lib/auth/guards";
 import type { CurrentUser } from "@/lib/auth/guards";
 import { db } from "@/lib/db";
-import { parseList } from "@/lib/json-fields";
+import { profileSearchText, searchableProfileSelect } from "@/lib/profile-search";
 import { notify } from "@/lib/notify";
 import { CLASS_YEAR_MAX } from "@/lib/settings/limits";
-import { toSearchText } from "@/lib/tr";
 import { purgeExpiredMaskedText } from "@/lib/verification/purge-masked";
 import { enableSecureDelete, wipeDocumentText } from "@/lib/verification/wipe";
 
@@ -145,16 +144,6 @@ export async function approveAttemptAction(
       userId: true,
       status: true,
       docHash: true,
-      user: {
-        select: {
-          firstName: true,
-          lastName: true,
-          username: true,
-          city: true,
-          skillsJson: true,
-          interestsJson: true,
-        },
-      },
     },
   });
   if (!attempt) return fail("Doğrulama kaydı bulunamadı.");
@@ -163,21 +152,8 @@ export async function approveAttemptAction(
     return fail("Bu belge artık inceleme bekleyen durumda değil.");
   }
 
-  const user = attempt.user;
   const now = new Date();
   const disciplineGroup = disciplineGroupForDepartment(data.department);
-  // Ayarlar (settings/actions.ts) ile aynı sıra ve alanlar: onay, kullanıcının yazdığı şehri düşürmez.
-  const searchText = toSearchText(
-    user.firstName,
-    user.lastName,
-    user.username,
-    data.university,
-    data.faculty,
-    data.department,
-    parseList(user.skillsJson),
-    parseList(user.interestsJson),
-    user.city,
-  );
 
   try {
     // Belge ve kullanıcı koşullu yazılır; biri tutmazsa işlem geri alınır, hiçbir şey değişmez.
@@ -214,6 +190,10 @@ export async function approveAttemptAction(
 
       // Kullanıcı yalnızca inceleme bekliyorsa doğrulanır. Başka bir belge onaylanmış ya da
       // reddedilmişse bu belge onaylanamaz; profil üzerine yazılmaz.
+      const profile = await tx.user.findUniqueOrThrow({
+        where: { id: attempt.userId },
+        select: searchableProfileSelect,
+      });
       const userUpdated = await tx.user.updateMany({
         where: { id: attempt.userId, verificationStatus: "MANUAL_REVIEW" },
         data: {
@@ -227,7 +207,7 @@ export async function approveAttemptAction(
           classYear: data.classYear,
           graduationYear: data.graduationYear,
           disciplineGroup,
-          searchText,
+          searchText: profileSearchText({ ...profile, ...data }),
         },
       });
       if (userUpdated.count === 0) throw new ClaimLost("user");

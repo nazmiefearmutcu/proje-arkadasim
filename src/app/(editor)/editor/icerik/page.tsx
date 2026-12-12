@@ -8,6 +8,7 @@ import { CATEGORIES, labelOf } from "@/config/taxonomy";
 import { adminMetadata } from "@/lib/admin/metadata";
 import { requireAdmin } from "@/lib/auth/guards";
 import { db } from "@/lib/db";
+import { displayName } from "@/lib/display-name";
 import { parseList } from "@/lib/json-fields";
 import { FLAG_LABELS } from "@/lib/moderation/assess";
 import type { FlagCode } from "@/lib/moderation/assess";
@@ -53,7 +54,7 @@ const projectSelect = {
   createdAt: true,
   updatedAt: true,
   owner: {
-    select: { username: true, firstName: true, lastName: true, university: true, createdAt: true },
+    select: { username: true, preferredName: true, university: true, createdAt: true },
   },
   roles: { orderBy: { id: "asc" as const }, select: { id: true, title: true, description: true, slots: true } },
   images: projectImagesSelect,
@@ -150,7 +151,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ s
                 <article className="flex flex-col gap-3 rounded-card border border-line bg-surface p-4 sm:p-5">
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1 t-meta text-ink-3">
                     <span>
-                      @{owner.username} · {owner.firstName} {owner.lastName}
+                      @{owner.username} · {displayName(owner)}
                       {owner.university ? ` · ${owner.university}` : ""}
                     </span>
                     <span className="font-mono">{relativeTimeTr(project.createdAt)}</span>

@@ -8,6 +8,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { Section } from "@/components/ui/section";
 import { requireAdmin } from "@/lib/auth/guards";
 import { db } from "@/lib/db";
+import { displayName } from "@/lib/display-name";
 import { relativeTimeTr } from "@/lib/time";
 import { adminMetadata } from "@/lib/admin/metadata";
 
@@ -67,7 +68,7 @@ export default async function Page() {
     userIds.size
       ? db.user.findMany({
           where: { id: { in: [...userIds] } },
-          select: { id: true, username: true, firstName: true, lastName: true, verificationStatus: true },
+          select: { id: true, username: true, preferredName: true, verificationStatus: true },
         })
       : Promise.resolve([]),
     projectIds.size
@@ -129,7 +130,7 @@ export default async function Page() {
       if (!user) return <p className="t-body text-ink-3">Hesap silinmiş</p>;
       return (
         <p className="t-label text-ink">
-          @{user.username} · {user.firstName} {user.lastName}
+          @{user.username} · {displayName(user)}
         </p>
       );
     }

@@ -5,7 +5,7 @@ import { ButtonLink } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
-import { getCurrentUser, requireUser } from "@/lib/auth/guards";
+import { requireUser } from "@/lib/auth/guards";
 import { activeFilterCount, parseProjectFilters, projectsHref } from "@/lib/projects/filters";
 import { listProjects } from "@/lib/projects/queries";
 
@@ -16,7 +16,6 @@ type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 export default async function Page({ searchParams }: { searchParams: SearchParams }) {
   const filters = parseProjectFilters(await searchParams);
   const mineViewer = filters.mine ? await requireUser("/projeler?filtre=benim") : null;
-  const viewer = mineViewer ?? (await getCurrentUser());
 
   const list = await listProjects({
     q: filters.q,
@@ -124,7 +123,7 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
             <ul className="flex flex-col gap-4">
               {list.items.map((project) => (
                 <li key={project.id}>
-                  <ProjectCard project={project} viewer={viewer} />
+                  <ProjectCard project={project} />
                 </li>
               ))}
             </ul>

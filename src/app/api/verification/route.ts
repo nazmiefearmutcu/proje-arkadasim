@@ -1,6 +1,8 @@
 import { getCurrentUser } from "@/lib/auth/guards";
+import { verificationNameSchema } from "@/lib/auth/schemas";
 import { assertSameOrigin } from "@/lib/origin";
 import { verifyDocument } from "@/lib/verification/service";
+import { verificationNameFromForm } from "@/lib/verification/name-match";
 import { MAX_DOCUMENT_BYTES } from "@/lib/verification/sniff";
 
 export const runtime = "nodejs";
@@ -33,7 +35,7 @@ export async function POST(req: Request): Promise<Response> {
   }
 
   // İnceleme bekleyen hesap ikinci belge yükleyemez; eski bir sekmeden gelen istek de burada durur.
-  if (user.verificationStatus === "MANUAL_REVIEW") {
+  if (user.verificationStatus === "MANUAL_REVIEW" || user.verificationStatus === "PENDING") {
     return Response.json(
       { status: "MANUAL_REVIEW", message: IN_REVIEW_MESSAGE, consumedAttempt: false },
       { status: 409 },
@@ -61,9 +63,15 @@ export async function POST(req: Request): Promise<Response> {
     return Response.json({ error: TOO_LARGE_MESSAGE }, { status: 413 });
   }
 
+  // Eksik kimlik bilgisini dosyayı bellekte tekrar kopyalamadan reddet.
+  const name = verificationNameSchema.safeParse(verificationNameFromForm(form));
+  if (!name.success) {
+    return Response.json({ error: name.error.issues[0].message }, { status: 400 });
+  }
+
   try {
     const bytes = new Uint8Array(await file.arrayBuffer());
-    const outcome = await verifyDocument({ userId: user.id, bytes });
+    const outcome = await verifyDocument({ userId: user.id, bytes, name: name.data });
     return Response.json({
       status: outcome.status,
       message: outcome.message,

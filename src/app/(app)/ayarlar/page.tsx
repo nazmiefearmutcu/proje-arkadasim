@@ -4,6 +4,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { isVerified, requireUser } from "@/lib/auth/guards";
 import { hasActiveConsent } from "@/lib/consent";
 import { db } from "@/lib/db";
+import { displayName } from "@/lib/display-name";
 import { parseList } from "@/lib/json-fields";
 import { AiConsentPanel } from "./ai-consent-panel";
 import { aiReviewEnabled } from "@/lib/verification/mode";
@@ -37,7 +38,6 @@ export default async function Page() {
     ? new Intl.DateTimeFormat("tr-TR", { dateStyle: "long", timeZone: "Europe/Istanbul" }).format(twoFactor.enabledAt)
     : null;
   const verified = isVerified(viewer);
-  const displayName = `${viewer.firstName} ${viewer.lastName}`;
 
   return (
     <>
@@ -57,14 +57,14 @@ export default async function Page() {
         <Card id="profil" className="scroll-mt-20 flex flex-col gap-5 p-4">
           <h2 className="t-section text-ink">Profil</h2>
           <AvatarField
-            displayName={displayName}
+            displayName={displayName(viewer)}
             seed={viewer.username}
             avatarPath={viewer.avatarPath}
             disciplineGroup={viewer.disciplineGroup}
           />
           <ProfileForm
-            firstName={viewer.firstName}
-            lastName={viewer.lastName}
+            preferredName={viewer.preferredName}
+            username={viewer.username}
             verified={verified}
             academicStatus={viewer.academicStatus}
             university={viewer.university}

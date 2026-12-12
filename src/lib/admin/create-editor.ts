@@ -9,8 +9,7 @@ import { generateToken, hashToken } from "@/lib/auth/tokens";
 // bir parolayla açılır ve yalnız tek kullanımlık, süreli bir parola belirleme bağlantısı üretilir.
 
 export const EDITOR_USERNAME = "editor";
-export const EDITOR_FIRST_NAME = "ProBuddy";
-export const EDITOR_LAST_NAME = "Editör";
+export const EDITOR_PREFERRED_NAME = "ProBuddy Editör";
 export const SETUP_LINK_MINUTES = 30;
 export const CREATE_EDITOR_ACTION = "CREATE_EDITOR_CLI";
 export const REPLACE_EDITOR_ACTION = "REPLACE_EDITOR_CLI";
@@ -80,8 +79,9 @@ export async function createEditor(rawEmail: string, options: CreateEditorOption
       data: {
         email,
         passwordHash,
-        firstName: EDITOR_FIRST_NAME,
-        lastName: EDITOR_LAST_NAME,
+        firstName: "",
+        lastName: "",
+        preferredName: EDITOR_PREFERRED_NAME,
         username,
         role: "ADMIN",
         // Doğrulanmamış kalır: arama ve öneriler yalnız doğrulanmış hesapları gösterir.

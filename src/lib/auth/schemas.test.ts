@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { PREFERRED_NAME_MAX } from "@/lib/settings/limits";
 import {
   forgotPasswordSchema,
   loginSchema,
@@ -7,11 +8,11 @@ import {
   registerSchema,
   resetPasswordSchema,
   usernameSchema,
+  verificationNameSchema,
 } from "./schemas";
 
 const ACCOUNT = {
-  firstName: "Ayşe",
-  lastName: "Öztürk",
+  preferredName: "Ayşe",
   email: "ayse@ornek.com",
   username: "ayse.nur",
   password: "Guvenli2026pw",
@@ -31,25 +32,32 @@ function issuesOf(result: { success: boolean; error?: { issues: Array<{ path: Pr
   return out;
 }
 
-describe("ad ve soyad", () => {
+describe("belge doğrulamasında ad ve soyad", () => {
   it("Türkçe harfleri kabul eder", () => {
-    const result = registerAccountSchema.safeParse({ ...ACCOUNT, firstName: "Ğülşen", lastName: "Işıktürk" });
+    const result = verificationNameSchema.safeParse({ firstName: "Ğülşen", lastName: "Işıktürk" });
     expect(result.success).toBe(true);
   });
 
   it("kesme işareti ve tire içeren adları kabul eder", () => {
-    const result = registerAccountSchema.safeParse({ ...ACCOUNT, firstName: "D'Arc", lastName: "Kaya-Demir" });
+    const result = verificationNameSchema.safeParse({ firstName: "D'Arc", lastName: "Kaya-Demir" });
     expect(result.success).toBe(true);
   });
 
   it("rakam içeren adı reddeder", () => {
-    const result = registerAccountSchema.safeParse({ ...ACCOUNT, firstName: "Ayşe1" });
+    const result = verificationNameSchema.safeParse({ firstName: "Ayşe1", lastName: "Öztürk" });
     expect(issuesOf(result)).toHaveProperty("firstName");
   });
 
-  it("boş adı 'gerekli' hatasıyla reddeder", () => {
-    const result = registerAccountSchema.safeParse({ ...ACCOUNT, lastName: "   " });
+  it("boş soyadı 'gerekli' hatasıyla reddeder", () => {
+    const result = verificationNameSchema.safeParse({ firstName: "Ayşe", lastName: "   " });
     expect(issuesOf(result).lastName).toBe("Soyad gerekli.");
+  });
+
+  it("tercih edilen isim tek başına kimlik doğrulamasına yetmez", () => {
+    expect(issuesOf(verificationNameSchema.safeParse(ACCOUNT))).toEqual({
+      firstName: "Ad gerekli.",
+      lastName: "Soyad gerekli.",
+    });
   });
 
   it("baş-son ve ardışık boşlukları temizler", () => {
@@ -84,6 +92,21 @@ describe("kullanıcı adı", () => {
 });
 
 describe("kayıt şemaları", () => {
+  it("kimlik bilgisi almadan takma adı normalleştirir", () => {
+    const account = registerAccountSchema.parse({ ...ACCOUNT, preferredName: "  Işık    42  " });
+    expect(account.preferredName).toBe("Işık 42");
+    expect(account).not.toHaveProperty("firstName");
+    expect(account).not.toHaveProperty("lastName");
+  });
+
+  it.each(["   ", "\u200b", "Mavi\u202e", "a".repeat(PREFERRED_NAME_MAX + 1)])(
+    "geçersiz tercih edilen ismi reddeder (%s)",
+    (preferredName) => {
+      const result = registerAccountSchema.safeParse({ ...ACCOUNT, preferredName });
+      expect(issuesOf(result)).toHaveProperty("preferredName");
+    },
+  );
+
   it("şifre tekrarı eşleşmezse hata verir", () => {
     const result = registerAccountSchema.safeParse({ ...ACCOUNT, passwordRepeat: "Baska2026pw" });
     expect(issuesOf(result).passwordRepeat).toBe("Şifreler eşleşmiyor.");

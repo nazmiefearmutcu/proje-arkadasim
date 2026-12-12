@@ -1,16 +1,14 @@
 import { createHmac } from "node:crypto";
-import type { Prisma } from "@prisma/client";
+import { verificationNameSchema } from "@/lib/auth/schemas";
 import { MASKED_TEXT_RETENTION_DAYS } from "@/config/legal";
 import { db } from "@/lib/db";
-import { parseList } from "@/lib/json-fields";
 import { notify } from "@/lib/notify";
 import { LIMITS, rateLimit } from "@/lib/rate-limit";
-import { toSearchText } from "@/lib/tr";
 import { REASON_NAME_MISMATCH, REASON_REUSED, REASON_REVIEW, STUDENT_CERTIFICATE_MAX_AGE_DAYS } from "../decision";
 import type { EducationProfile } from "../decision";
 import { extractFromPdf } from "../extract";
 import { maskDocumentText } from "../mask";
-import { matchName } from "../name-match";
+import { matchName, type VerificationName } from "../name-match";
 import {
   claimVerificationSlot,
   isReusedByOtherVerifiedUser,
@@ -19,7 +17,7 @@ import {
   wasRejectedByAdminForUser,
   withDocHashLock,
 } from "../service";
-import { wipeDocumentText } from "../wipe";
+import { applyVerification } from "../profile";
 import { parseEDevletDocument, profileFromDocument } from "./document";
 import { edevletEnabled, getEDevletClient } from "./index";
 import { normalizeBarcode, normalizeTckn } from "./identifiers";
@@ -74,7 +72,7 @@ function barcodeHash(pepper: string, barcode: string): string {
 /** Doğrulama sonucunu kaydeder ve kullanıcının durumunu günceller (belge kilidi ve işlem altında). */
 async function commit(params: {
   userId: string;
-  user: { firstName: string; lastName: string; username: string; city: string | null; skillsJson: string; interestsJson: string };
+  name: VerificationName;
   docHash: string;
   status: "APPROVED" | "REJECTED" | "MANUAL_REVIEW";
   reason: string | null;
@@ -115,44 +113,11 @@ async function commit(params: {
         },
       });
 
-      const profile = params.profile;
-      const data: Prisma.UserUpdateManyMutationInput =
-        status === "APPROVED" && profile
-          ? {
-              verificationStatus: "VERIFIED",
-              verifiedAt: now,
-              academicStatus: profile.academicStatus,
-              university: profile.university,
-              faculty: profile.faculty,
-              department: profile.department,
-              disciplineGroup: profile.disciplineGroup,
-              degreeLevel: profile.degreeLevel,
-              classYear: profile.classYear,
-              graduationYear: profile.graduationYear,
-              searchText: toSearchText(
-                params.user.firstName,
-                params.user.lastName,
-                params.user.username,
-                profile.university,
-                profile.faculty,
-                profile.department,
-                parseList(params.user.skillsJson),
-                parseList(params.user.interestsJson),
-                params.user.city,
-              ),
-            }
-          : { verificationStatus: status };
-
-      // Doğrulanmış kullanıcı hiçbir sonuçla düşürülmez; ret de bekleyen bir editör incelemesini ezmez.
-      const guard = status === "REJECTED" ? ["VERIFIED", "MANUAL_REVIEW"] : ["VERIFIED"];
-      const { count } = await tx.user.updateMany({
-        where: { id: params.userId, verificationStatus: { notIn: guard } },
-        data,
+      const applied = await applyVerification(tx, {
+        userId: params.userId, name: params.name, status, profile: params.profile, now,
       });
-      // Onaylanan hesabın belge metni (eski yüklemelerinki dahil) kalıcı olarak silinir.
-      if (status === "APPROVED") await wipeDocumentText(tx, params.userId);
-      const current = count > 0 ? status : ((await tx.user.findUnique({ where: { id: params.userId }, select: { verificationStatus: true } }))?.verificationStatus ?? null);
-      return { status, reason, applied: count > 0, current };
+      const current = applied ? status : ((await tx.user.findUnique({ where: { id: params.userId }, select: { verificationStatus: true } }))?.verificationStatus ?? null);
+      return { status, reason, applied, current };
     }),
   );
 }
@@ -161,8 +126,16 @@ async function commit(params: {
  * Barkod ve T.C. kimlik noyla doğrulama. Girdi hataları ve e-Devlet'e ulaşılamaması deneme sayılmaz;
  * e-Devlet'in verdiği her yanıt (bulundu, bulunamadı, uyuşmadı) bir deneme olarak kaydedilir.
  */
-export async function verifyBarcode(params: { userId: string; barcode: string; tckn: string }): Promise<BarcodeOutcome> {
+export async function verifyBarcode(params: {
+  userId: string;
+  barcode: string;
+  tckn: string;
+  name: VerificationName;
+}): Promise<BarcodeOutcome> {
   if (!edevletEnabled()) return { status: "ERROR", message: BARCODE_MESSAGES.DISABLED };
+
+  const name = verificationNameSchema.safeParse(params.name);
+  if (!name.success) return { status: "ERROR", message: name.error.issues[0].message };
 
   const barcode = normalizeBarcode(params.barcode);
   const tckn = normalizeTckn(params.tckn);
@@ -179,29 +152,24 @@ export async function verifyBarcode(params: { userId: string; barcode: string; t
 
   if (!claimVerificationSlot(params.userId)) return { status: "ERROR", message: MESSAGES.IN_PROGRESS };
   try {
-    return await run(params.userId, barcode, tckn);
+    return await run(params.userId, barcode, tckn, name.data);
   } finally {
     releaseVerificationSlot(params.userId);
   }
 }
 
-async function run(userId: string, barcode: string, tckn: string): Promise<BarcodeOutcome> {
+async function run(userId: string, barcode: string, tckn: string, name: VerificationName): Promise<BarcodeOutcome> {
   const started = Date.now();
   const user = await db.user.findUnique({
     where: { id: userId },
-    select: {
-      firstName: true,
-      lastName: true,
-      username: true,
-      city: true,
-      skillsJson: true,
-      interestsJson: true,
-      role: true,
-      verificationStatus: true,
-    },
+    select: { verificationStatus: true },
   });
   if (!user) return { status: "ERROR", message: MESSAGES.NO_USER };
   if (user.verificationStatus === "VERIFIED") return { status: "APPROVED", message: MESSAGES.ALREADY_VERIFIED };
+
+  if (user.verificationStatus === "MANUAL_REVIEW" || user.verificationStatus === "PENDING") {
+    return { status: "MANUAL_REVIEW", message: REASON_REVIEW };
+  }
 
   const pepper = process.env.DOC_HASH_PEPPER;
   if (!pepper) return { status: "ERROR", message: MESSAGES.UNAVAILABLE };
@@ -217,7 +185,7 @@ async function run(userId: string, barcode: string, tckn: string): Promise<Barco
   if (await isReusedByOtherVerifiedUser(db, docHash, userId)) {
     const committed = await commit({
       userId,
-      user,
+      name,
       docHash,
       status: "REJECTED",
       reason: REASON_REUSED,
@@ -242,7 +210,7 @@ async function run(userId: string, barcode: string, tckn: string): Promise<Barco
     return { status: "ERROR", message: BARCODE_MESSAGES.UNAVAILABLE };
   }
 
-  const base = { userId, user, docHash, started };
+  const base = { userId, name, docHash, started };
   if (result.kind === "INVALID") {
     const reason = invalidDocumentMessage(result.message);
     const committed = await commit({ ...base, status: "REJECTED", reason, nameMatch: false, documentType: null, profile: null, maskedText: null });
@@ -268,8 +236,8 @@ async function run(userId: string, barcode: string, tckn: string): Promise<Barco
   }
 
   const doc = parseEDevletDocument(text);
-  const nameMatch = matchName(text, user.firstName, user.lastName, { fuzzy: false });
-  const { masked } = maskDocumentText(text, { firstName: user.firstName, lastName: user.lastName });
+  const nameMatch = matchName(text, name.firstName, name.lastName, { fuzzy: false });
+  const { masked } = maskDocumentText(text, name);
   text = "";
   const profile = profileFromDocument(doc);
   const documentType = doc.kind === "STUDENT_CERT" ? "OGRENCI_BELGESI" : doc.kind === "GRADUATE_CERT" ? "MEZUN_BELGESI" : doc.kind;
@@ -312,8 +280,8 @@ function outcomeFrom(committed: Awaited<ReturnType<typeof commit>>): BarcodeOutc
   if (!committed.applied && committed.current === "VERIFIED") {
     return { status: "APPROVED", message: MESSAGES.ALREADY_VERIFIED };
   }
-  if (!committed.applied && committed.current === "MANUAL_REVIEW" && committed.status === "REJECTED") {
-    return { status: "REJECTED", message: committed.reason ?? REASON_REVIEW };
+  if (!committed.applied && (committed.current === "MANUAL_REVIEW" || committed.current === "PENDING")) {
+    return { status: "MANUAL_REVIEW", message: REASON_REVIEW };
   }
   if (committed.status === "APPROVED") return { status: "APPROVED", message: BARCODE_MESSAGES.APPROVED };
   if (committed.status === "MANUAL_REVIEW") return { status: "MANUAL_REVIEW", message: REASON_REVIEW };

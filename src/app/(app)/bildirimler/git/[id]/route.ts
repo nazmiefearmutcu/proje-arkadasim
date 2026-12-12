@@ -53,7 +53,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
       type: true,
       dataJson: true,
       conversationId: true,
-      actor: { select: { firstName: true, lastName: true, username: true } },
+      actor: { select: { preferredName: true, username: true } },
       project: { select: { id: true, title: true } },
     },
   });

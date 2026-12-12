@@ -66,6 +66,8 @@ vi.mock("@/lib/verification/providers", async (importOriginal) => {
 
 const PDF_MARKER = "XQZMARKER123";
 const TCKN = "10000000146";
+const NAME = { firstName: "Ayşe Nur", lastName: "Kılıç" };
+const OTHER_NAME = { firstName: "Mehmet", lastName: "Demir" };
 
 function todayDotted(): string {
   const now = new Date();
@@ -112,8 +114,9 @@ async function buildStudentPdf(
 
 async function unverifiedUser(overrides: Parameters<typeof createUser>[0] = {}) {
   return createUser({
-    firstName: "Ayşe Nur",
-    lastName: "Kılıç",
+    firstName: "",
+    lastName: "",
+    preferredName: "Badem",
     verificationStatus: "UNVERIFIED",
     verifiedAt: null,
     academicStatus: null,
@@ -278,21 +281,39 @@ describe("belge doğrulama servisi", () => {
     providerHooks.failAnalyze = false;
   });
 
-  it("rıza varsa onaylar, profili yazar ve kişisel veriyi veritabanına bırakmaz", async () => {
+  it("hesapta kimlik adı olsa bile boş veya geçersiz adı dosyayı işlemeden reddeder", async () => {
+    const user = await unverifiedUser(NAME);
+    for (const name of [{ ...NAME, firstName: "  " }, { ...NAME, lastName: "1" }]) {
+      const bytes = await buildStudentPdf();
+      const outcome = await verifyDocument({ name, userId: user.id, bytes });
+      expect(outcome).toMatchObject({ status: "ERROR", consumedAttempt: false });
+      expect(bytes.every((byte) => byte === 0)).toBe(true);
+    }
+    expect(extractFromPdf).not.toHaveBeenCalled();
+    expect(await db.verificationAttempt.count()).toBe(0);
+  });
+
+  it("rıza varsa onaylar, güncel tercih edilen ismi aramaya yazar ve belgeyi saklamaz", async () => {
     const user = await unverifiedUser({ city: "Ankara", skillsJson: JSON.stringify(["React"]) });
     await recordConsent(user.id, "CROSS_BORDER_AI", true);
 
+    providerHooks.beforeAnalyze = async () => {
+      await db.user.update({ where: { id: user.id }, data: { preferredName: "Gök Deniz" } });
+    };
     const bytes = await buildStudentPdf();
     const original = Buffer.from(bytes);
     const before = takeSnapshot();
 
-    const outcome = await verifyDocument({ userId: user.id, bytes });
+    const outcome = await verifyDocument({ name: NAME, userId: user.id, bytes });
     expect(outcome.status).toBe("APPROVED");
     expect(bytes.every((byte) => byte === 0)).toBe(true);
     expect(outcome.consumedAttempt).toBe(true);
 
     const refreshed = await db.user.findUniqueOrThrow({ where: { id: user.id } });
     expect(refreshed.verificationStatus).toBe("VERIFIED");
+    expect(refreshed).toMatchObject({ ...NAME, preferredName: "Gök Deniz" });
+    expect(refreshed.searchText).toContain("gok deniz");
+    expect(refreshed.searchText).not.toMatch(/ayse|kilic|badem/);
     expect(refreshed.university).toBe("ORTA DOGU TEKNIK UNIVERSITESI");
     expect(refreshed.department).toBe("BILGISAYAR MUHENDISLIGI");
     expect(refreshed.disciplineGroup).toBe("yazilim");
@@ -325,10 +346,10 @@ describe("belge doğrulama servisi", () => {
     try {
       const user = await unverifiedUser();
       await recordConsent(user.id, "CROSS_BORDER_AI", true);
-      const outcome = await verifyDocument({ userId: user.id, bytes: await buildStudentPdf() });
+      const outcome = await verifyDocument({ name: NAME, userId: user.id, bytes: await buildStudentPdf() });
       expect(outcome.status).toBe("MANUAL_REVIEW");
       const refreshed = await db.user.findUniqueOrThrow({ where: { id: user.id } });
-      expect(refreshed.verificationStatus).toBe("MANUAL_REVIEW");
+      expect(refreshed).toMatchObject({ ...NAME, preferredName: "Badem", verificationStatus: "MANUAL_REVIEW" });
       const attempt = await db.verificationAttempt.findFirstOrThrow({ where: { userId: user.id } });
       expect(attempt.status).toBe("MANUAL_REVIEW");
       expect(attempt.aiUsed).toBe(false);
@@ -340,7 +361,7 @@ describe("belge doğrulama servisi", () => {
   it("rıza yoksa manuel incelemeye gider ve maskeli metni süreli saklar", async () => {
     const user = await unverifiedUser();
 
-    const outcome = await verifyDocument({ userId: user.id, bytes: await buildStudentPdf() });
+    const outcome = await verifyDocument({ name: NAME, userId: user.id, bytes: await buildStudentPdf() });
     expect(outcome.status).toBe("MANUAL_REVIEW");
 
     const refreshed = await db.user.findUniqueOrThrow({ where: { id: user.id } });
@@ -353,15 +374,15 @@ describe("belge doğrulama servisi", () => {
   });
 
   it("ad soyad uyuşmazlığında PDF kaynağı için ret döndürür", async () => {
-    const user = await unverifiedUser({ firstName: "Mehmet", lastName: "Demir" });
+    const user = await unverifiedUser({ ...NAME, preferredName: "Ayşe Nur Kılıç" });
     await recordConsent(user.id, "CROSS_BORDER_AI", true);
 
-    const outcome = await verifyDocument({ userId: user.id, bytes: await buildStudentPdf() });
+    const outcome = await verifyDocument({ name: OTHER_NAME, userId: user.id, bytes: await buildStudentPdf() });
     expect(outcome.status).toBe("REJECTED");
     expect(outcome.message).toBe(REASON_NAME_MISMATCH);
 
     const refreshed = await db.user.findUniqueOrThrow({ where: { id: user.id } });
-    expect(refreshed.verificationStatus).toBe("REJECTED");
+    expect(refreshed).toMatchObject({ ...NAME, verificationStatus: "REJECTED" });
   });
 
   it("aynı belge onaylanmış başka bir hesapta varsa tekrar kullanım olarak reddeder", async () => {
@@ -371,12 +392,12 @@ describe("belge doğrulama servisi", () => {
 
     const first = await unverifiedUser();
     await recordConsent(first.id, "CROSS_BORDER_AI", true);
-    const firstOutcome = await verifyDocument({ userId: first.id, bytes: pdfBytes.slice() });
+    const firstOutcome = await verifyDocument({ name: NAME, userId: first.id, bytes: pdfBytes.slice() });
     expect(firstOutcome.status).toBe("APPROVED");
 
     const second = await unverifiedUser();
     await recordConsent(second.id, "CROSS_BORDER_AI", true);
-    const secondOutcome = await verifyDocument({ userId: second.id, bytes: pdfBytes.slice() });
+    const secondOutcome = await verifyDocument({ name: NAME, userId: second.id, bytes: pdfBytes.slice() });
     expect(secondOutcome.status).toBe("REJECTED");
     expect(secondOutcome.message).toBe(REASON_REUSED);
   });
@@ -385,7 +406,7 @@ describe("belge doğrulama servisi", () => {
     const pdfBytes = await buildStudentPdf();
     const user = await unverifiedUser();
     await recordConsent(user.id, "CROSS_BORDER_AI", true);
-    const first = await verifyDocument({ userId: user.id, bytes: pdfBytes.slice() });
+    const first = await verifyDocument({ name: NAME, userId: user.id, bytes: pdfBytes.slice() });
     expect(first.status).toBe("APPROVED");
 
     // revokeVerificationAction'ın yazdıklarıyla aynı: kullanıcı REJECTED, onaylı deneme yönetici retli.
@@ -395,7 +416,7 @@ describe("belge doğrulama servisi", () => {
       data: { status: "REJECTED", rejectReason: "Geri alındı", reviewedAt: new Date() },
     });
 
-    const again = await verifyDocument({ userId: user.id, bytes: pdfBytes.slice() });
+    const again = await verifyDocument({ name: NAME, userId: user.id, bytes: pdfBytes.slice() });
     expect(again.status).toBe("MANUAL_REVIEW");
     const refreshed = await db.user.findUniqueOrThrow({ where: { id: user.id } });
     expect(refreshed.verificationStatus).toBe("MANUAL_REVIEW");
@@ -407,6 +428,7 @@ describe("belge doğrulama servisi", () => {
     aiInputs.length = 0;
 
     const outcome = await verifyDocument({
+      name: NAME,
       userId: user.id,
       bytes: await buildStudentPdf({ creator: "Ayse Nur Kilic" }),
     });
@@ -428,6 +450,7 @@ describe("belge doğrulama servisi", () => {
     aiInputs.length = 0;
 
     const outcome = await verifyDocument({
+      name: NAME,
       userId: user.id,
       bytes: await buildStudentPdf({
         creator: "Mehmet Demir",
@@ -451,6 +474,7 @@ describe("belge doğrulama servisi", () => {
     aiInputs.length = 0;
 
     const outcome = await verifyDocument({
+      name: NAME,
       userId: user.id,
       bytes: await buildStudentPdf({ creator: "Microsoft Word - Ayse Nur Kilic.docx", producer: "iText 7.2.1" }),
     });
@@ -475,7 +499,7 @@ describe("belge doğrulama servisi", () => {
       })),
     });
 
-    const outcome = await verifyDocument({ userId: user.id, bytes: await buildStudentPdf() });
+    const outcome = await verifyDocument({ name: NAME, userId: user.id, bytes: await buildStudentPdf() });
     expect(outcome.status).toBe("ERROR");
     expect(outcome.message).toBe(MESSAGES.ATTEMPT_LIMIT);
     expect(outcome.consumedAttempt).toBe(false);
@@ -490,7 +514,7 @@ describe("belge doğrulama servisi", () => {
     garbage.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
     for (let i = 8; i < garbage.length; i++) garbage[i] = (i * 37) % 251;
 
-    const outcome = await verifyDocument({ userId: user.id, bytes: garbage });
+    const outcome = await verifyDocument({ name: NAME, userId: user.id, bytes: garbage });
     expect(outcome.status).toBe("ERROR");
     expect(outcome.message).toBe(MESSAGES.OCR_FAILED);
     expect(outcome.consumedAttempt).toBe(false);
@@ -505,7 +529,7 @@ describe("belge doğrulama servisi", () => {
     const original = Buffer.from(bytes);
     const before = takeSnapshot();
 
-    const outcome = await verifyDocument({ userId: user.id, bytes });
+    const outcome = await verifyDocument({ name: NAME, userId: user.id, bytes });
     expect(outcome.status).toBe("MANUAL_REVIEW");
 
     assertDocumentNotPersisted(original, before);
@@ -532,8 +556,8 @@ describe("belge doğrulama servisi", () => {
     };
 
     const outcomes = await Promise.all([
-      verifyDocument({ userId: first.id, bytes: pdfBytes.slice() }),
-      verifyDocument({ userId: second.id, bytes: pdfBytes.slice() }),
+      verifyDocument({ name: NAME, userId: first.id, bytes: pdfBytes.slice() }),
+      verifyDocument({ name: NAME, userId: second.id, bytes: pdfBytes.slice() }),
     ]);
 
     expect(arrived).toBe(2);
@@ -568,14 +592,14 @@ describe("belge doğrulama servisi", () => {
 
   it("analiz sürerken doğrulanan kullanıcı sonradan gelen retle düşürülmez, deneme yine kaydedilir", async () => {
     // Ad uyuşmazlığı: bu yükleme PDF kaynağında REJECTED ile biter.
-    const user = await unverifiedUser({ firstName: "Mehmet", lastName: "Demir" });
+    const user = await unverifiedUser({ ...NAME, preferredName: "Ayşe Nur Kılıç" });
     await recordConsent(user.id, "CROSS_BORDER_AI", true);
     providerHooks.beforeAnalyze = async () => {
       // Aynı anda başka bir sekmedeki yükleme onaylanmış gibi.
       await db.user.update({ where: { id: user.id }, data: { verificationStatus: "VERIFIED", verifiedAt: new Date() } });
     };
 
-    const outcome = await verifyDocument({ userId: user.id, bytes: await buildStudentPdf() });
+    const outcome = await verifyDocument({ name: OTHER_NAME, userId: user.id, bytes: await buildStudentPdf() });
 
     expect(outcome.status).toBe("APPROVED");
     expect(outcome.message).toBe(MESSAGES.ALREADY_VERIFIED);
@@ -593,13 +617,13 @@ describe("belge doğrulama servisi", () => {
   });
 
   it("sonradan gelen ret bekleyen manuel incelemeyi ezmez", async () => {
-    const user = await unverifiedUser({ firstName: "Mehmet", lastName: "Demir" });
+    const user = await unverifiedUser({ ...NAME, preferredName: "Ayşe Nur Kılıç" });
     await recordConsent(user.id, "CROSS_BORDER_AI", true);
     providerHooks.beforeAnalyze = async () => {
       await db.user.update({ where: { id: user.id }, data: { verificationStatus: "MANUAL_REVIEW" } });
     };
 
-    const outcome = await verifyDocument({ userId: user.id, bytes: await buildStudentPdf() });
+    const outcome = await verifyDocument({ name: OTHER_NAME, userId: user.id, bytes: await buildStudentPdf() });
 
     expect(outcome.status).toBe("MANUAL_REVIEW");
     expect(outcome.message).toBe(REASON_REVIEW);
@@ -610,12 +634,28 @@ describe("belge doğrulama servisi", () => {
     expect(await db.notification.count({ where: { userId: user.id } })).toBe(0);
   });
 
+  it("analiz sırasında incelemeye alınan hesabın kimlik adını ve profilini ezmez", async () => {
+    const user = await unverifiedUser();
+    await recordConsent(user.id, "CROSS_BORDER_AI", true);
+    providerHooks.beforeAnalyze = async () => {
+      await db.user.update({
+        where: { id: user.id },
+        data: { ...OTHER_NAME, verificationStatus: "MANUAL_REVIEW" },
+      });
+    };
+
+    const outcome = await verifyDocument({ name: NAME, userId: user.id, bytes: await buildStudentPdf() });
+    expect(outcome.status).toBe("MANUAL_REVIEW");
+    const refreshed = await db.user.findUniqueOrThrow({ where: { id: user.id } });
+    expect(refreshed).toMatchObject({ ...OTHER_NAME, verificationStatus: "MANUAL_REVIEW", university: null });
+  });
+
   it("sağlayıcı hata verirse manuel incelemeye gider ve maskeli metni süreli saklar", async () => {
     const user = await unverifiedUser();
     await recordConsent(user.id, "CROSS_BORDER_AI", true);
     providerHooks.failAnalyze = true;
 
-    const outcome = await verifyDocument({ userId: user.id, bytes: await buildStudentPdf() });
+    const outcome = await verifyDocument({ name: NAME, userId: user.id, bytes: await buildStudentPdf() });
 
     expect(aiInputs).toHaveLength(1);
     expect(outcome.status).toBe("MANUAL_REVIEW");
@@ -641,8 +681,8 @@ describe("belge doğrulama servisi", () => {
     const secondBytes = pdfBytes.slice();
 
     const [first, second] = await Promise.all([
-      verifyDocument({ userId: user.id, bytes: pdfBytes.slice() }),
-      verifyDocument({ userId: user.id, bytes: secondBytes }),
+      verifyDocument({ name: NAME, userId: user.id, bytes: pdfBytes.slice() }),
+      verifyDocument({ name: NAME, userId: user.id, bytes: secondBytes }),
     ]);
 
     expect(first.status).toBe("MANUAL_REVIEW");
@@ -650,9 +690,16 @@ describe("belge doğrulama servisi", () => {
     expect(secondBytes.every((byte) => byte === 0)).toBe(true);
     expect(await db.verificationAttempt.count({ where: { userId: user.id } })).toBe(1);
 
-    // İlk istek bittikten sonra kilit bırakılır.
-    const third = await verifyDocument({ userId: user.id, bytes: new Uint8Array([0x00, 0x01, 0x02, 0x03]) });
-    expect(third.message).toBe(MESSAGES.UNSUPPORTED_TYPE);
+    // Kilit bırakılır, ancak inceleme bekleyen hesabın kimlik adı yeni istekle değiştirilemez.
+    const third = await verifyDocument({ name: OTHER_NAME, userId: user.id, bytes: pdfBytes.slice() });
+    expect(third).toMatchObject({ status: "MANUAL_REVIEW", consumedAttempt: false });
+    expect(await db.user.findUniqueOrThrow({ where: { id: user.id } })).toMatchObject(NAME);
+    expect(await db.verificationAttempt.count({ where: { userId: user.id } })).toBe(1);
+
+    // İnceleme sonrasında tekrar deneme hakkı açıldığında dosya kontrolü de çalışır.
+    await db.user.update({ where: { id: user.id }, data: { verificationStatus: "REJECTED" } });
+    const retry = await verifyDocument({ name: NAME, userId: user.id, bytes: new Uint8Array([0x00, 0x01, 0x02, 0x03]) });
+    expect(retry.message).toBe(MESSAGES.UNSUPPORTED_TYPE);
   });
 
   it("24 saatte 20 okunamayan dosyadan sonra çıkarım yapmadan ERROR_LIMIT döner, kayıt eklemez", async () => {
@@ -668,7 +715,7 @@ describe("belge doğrulama servisi", () => {
       })),
     });
 
-    const outcome = await verifyDocument({ userId: user.id, bytes: await buildStudentPdf() });
+    const outcome = await verifyDocument({ name: NAME, userId: user.id, bytes: await buildStudentPdf() });
 
     expect(outcome).toMatchObject({ status: "ERROR", message: MESSAGES.ERROR_LIMIT, consumedAttempt: false });
     expect(extractFromPdf).not.toHaveBeenCalled();
@@ -699,14 +746,14 @@ describe("belge doğrulama servisi", () => {
       ],
     });
 
-    const outcome = await verifyDocument({ userId: user.id, bytes: await buildStudentPdf() });
+    const outcome = await verifyDocument({ name: NAME, userId: user.id, bytes: await buildStudentPdf() });
     expect(outcome.status).toBe("MANUAL_REVIEW");
   });
 
   it("5 sayfadan uzun PDF'i ERROR ile reddeder ve deneme hakkı yemez", async () => {
     const user = await unverifiedUser();
 
-    const outcome = await verifyDocument({ userId: user.id, bytes: await buildStudentPdf({ extraPages: 5 }) });
+    const outcome = await verifyDocument({ name: NAME, userId: user.id, bytes: await buildStudentPdf({ extraPages: 5 }) });
 
     expect(outcome).toMatchObject({ status: "ERROR", message: MESSAGES.PDF_TOO_MANY_PAGES, consumedAttempt: false });
     const attempt = await db.verificationAttempt.findFirstOrThrow({ where: { userId: user.id } });
@@ -725,15 +772,15 @@ describe("belge doğrulama servisi", () => {
     };
 
     vi.mocked(extractFromImage).mockRejectedValueOnce(new DocumentTooLargeError("image-pixels"));
-    const tooLarge = await verifyDocument({ userId: user.id, bytes: pngHeader() });
+    const tooLarge = await verifyDocument({ name: NAME, userId: user.id, bytes: pngHeader() });
     expect(tooLarge).toMatchObject({ status: "ERROR", message: MESSAGES.IMAGE_TOO_LARGE, consumedAttempt: false });
 
     vi.mocked(extractFromImage).mockRejectedValueOnce(new OcrUnavailableError("OCR zaman aşımına uğradı."));
-    const unavailable = await verifyDocument({ userId: user.id, bytes: pngHeader() });
+    const unavailable = await verifyDocument({ name: NAME, userId: user.id, bytes: pngHeader() });
     expect(unavailable).toMatchObject({ status: "ERROR", message: MESSAGES.OCR_UNAVAILABLE, consumedAttempt: false });
 
     vi.mocked(extractFromImage).mockRejectedValueOnce(new Error("bozuk görsel"));
-    const unreadable = await verifyDocument({ userId: user.id, bytes: pngHeader() });
+    const unreadable = await verifyDocument({ name: NAME, userId: user.id, bytes: pngHeader() });
     expect(unreadable).toMatchObject({ status: "ERROR", message: MESSAGES.READ_FAILED, consumedAttempt: false });
 
     const reasons = (

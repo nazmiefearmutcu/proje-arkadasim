@@ -7,6 +7,16 @@ export const metadata = { title: "Yardım" };
 
 const FAQ: Array<{ question: string; answer: React.ReactNode }> = [
   {
+    question: "Diğer kullanıcılar hangi ismimi görür?",
+    answer: (
+      <p>
+        Tercih ettiğin ismi görürler. Bu alanı boş bırakırsan kullanıcı adın görünür.{" "}
+        <Link href="/ayarlar" className="text-pen underline">Ayarlar</Link> sayfasında tercih ettiğin ismi
+        değiştirebilirsin. Kimliğindeki ad ve soyad yalnızca belge doğrulamasında kullanılır.
+      </p>
+    ),
+  },
+  {
     question: "Neden belge istiyoruz?",
     answer: (
       <p>

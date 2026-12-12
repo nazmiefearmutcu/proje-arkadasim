@@ -13,6 +13,7 @@ dosyasına (Türkçe) bakın.
 
 ## Özellikler
 
+- Kayıtta ve Ayarlar’da tercih edilen isim seçilir. İsim seçmemiş hesaplarda kullanıcı adı görünür. Kimlikteki ad ve soyad yalnızca belge doğrulamasında istenir.
 - Misafir kullanıcılar projeleri listeleyebilir, filtreleyebilir ve detaylarını görebilir.
 - Belge doğrulama: PDF (e-Devlet öğrenci belgesi, YÖK mezun belgesi) ya da fotoğraf yükleme, canlı adım göstergesi, sonuç ve tekrar deneme.
 - Proje paylaşma: kategori, aşama, çalışma şekli, şehir, etiketler ve 1–6 arası aranan rol (disiplin grubu ve kişi sayısıyla).
@@ -143,8 +144,8 @@ Yükleme `POST /api/verification` üzerinden tek bir istekte tamamlanır; belge 
 1. **Alım:** Oturum, deneme sınırı (24 saatte 5), boyut (en fazla 10 MB) ve dosyanın gerçek başlangıç baytları kontrol edilir (`%PDF`, JPEG, PNG, WebP). Uzantı ve MIME türüne güvenilmez. Okunamayan dosyayla (bozuk ya da desteklenmeyen dosya, metinsiz PDF, okunamayan fotoğraf) biten yüklemeler 5'lik deneme sınırına sayılmaz; bunlar için ayrı bir sınır vardır: 24 saatte en fazla 20.
 2. **Özet:** `HMAC-SHA256(DOC_HASH_PEPPER, dosya baytları)`. Aynı belge başka bir hesapta onaylıysa belge reddedilir.
 3. **Yerel metin çıkarımı:** PDF metin katmanı `unpdf` ile okunur; PDF en fazla 5 sayfa olabilir, daha uzun PDF'ler ayrıştırılmadan reddedilir. Metin çok kısaysa (taranmış PDF) kullanıcıdan fotoğraf ya da e-Devlet PDF'i istenir. Görseller `tesseract.js` ile yerelde OCR'dan geçer; çok büyük çözünürlüklü görseller OCR'a alınmadan reddedilir (görsel boyutu sınırı). OCR yereldir, ancak dil verisi (`tur`, `eng`) ilk kullanımda `cdn.jsdelivr.net` adresinden bir kez indirilir ve `storage/tessdata` (ya da `TESSDATA_LANG_PATH`) klasöründe saklanır; bu indirmede belge içeriği hiçbir yere gönderilmez.
-4. **Ad eşleştirme:** Kayıtlı ad ve soyad belgede aranır. Soyadın bütün parçaları ve adın en az bir parçası bulunmalıdır; OCR için uzun parçalarda 1 harf farkı tolere edilir.
-5. **Yerel maskeleme (yurt dışına çıkmadan önce):** TCKN benzeri 11 haneli sayılar, etiketli değerler (baba adı, ana adı, doğum yeri ve tarihi, öğrenci numarası, uyruk, adres, telefon, e-posta, seri no, barkod, kimlik no), kayıtlı ad ve soyad, "Adı Soyadı" değeri, e-posta, telefon, IBAN ve kalan uzun sayılar maskelenir. 4 haneli yıllar ve gg.aa.yyyy tarihleri korunur. Çıktı en fazla 6000 karakterdir.
+4. **Ad eşleştirme:** Doğrulama ekranında girilen ad ve soyad belgede aranır. Soyadın bütün parçaları ve adın en az bir parçası bulunmalıdır; OCR için uzun parçalarda 1 harf farkı tolere edilir.
+5. **Yerel maskeleme (yurt dışına çıkmadan önce):** TCKN benzeri 11 haneli sayılar, etiketli değerler (baba adı, ana adı, doğum yeri ve tarihi, öğrenci numarası, uyruk, adres, telefon, e-posta, seri no, barkod, kimlik no), doğrulamada girilen ad ve soyad, "Adı Soyadı" değeri, e-posta, telefon, IBAN ve kalan uzun sayılar maskelenir. 4 haneli yıllar ve gg.aa.yyyy tarihleri korunur. Çıktı en fazla 6000 karakterdir.
 6. **Yapay zeka incelemesi (yalnız açık rıza varsa):** Yalnızca maskelenmiş metin ve kişisel olmayan PDF meta sinyalleri gönderilir. Görsel ya da dosya asla gönderilmez. Yanıt `zod` ile doğrulanır; geçersizse işlem hata sayılır. Zaman aşımı 20 saniye, boş yanıtta bir kez tekrar.
 7. **Karar:** Sıra ile: özet başka hesapta onaylı → reddet; aynı belge bu hesap için yöneticice reddedilmiş ya da geri alınmışsa asla otomatik onay yok (manuel inceleme); AI çağrılamadı, rıza yok, yanıt geçersiz ya da anahtar yok → **manuel incelemeye al**; belge öğrenci ya da mezun belgesi değil → reddet; ad eşleşmiyor → PDF ise reddet, OCR ise manuel inceleme; yabancı kurum → manuel inceleme; öğrenci belgesi 6 aydan eski → reddet; güven ≥ 0,85 ve ciddi kırmızı bayrak yoksa onay.
 8. **Kayıt:** Sonuç, kaynak, ad eşleşmesi, AI gerekçesi, çıkarılan eğitim alanları ve süre saklanır. Maskeli metin yalnız manuel incelemede tutulur ve en geç 30 gün içinde silinir.
@@ -162,7 +163,7 @@ Yükleme `POST /api/verification` üzerinden tek bir istekte tamamlanır; belge 
 
 - Aydınlatma metni kayıt öncesinde gösterilir; metin sürümlüdür (`LEGAL_VERSION`) ve her onay `Consent` tablosunda ayrı satır olarak tutulur.
 - Açık rıza ayrı ve isteğe bağlıdır; hizmet şartı değildir. Reddeden kullanıcı yerli manuel inceleme yolunu kullanır. Rıza geri alınabilir ve sonraki aktarımları durdurur.
-- Veri minimizasyonu: belge dosyası saklanmaz; yapay zeka sağlayıcısına yalnızca maskeli metin gider; misafirlere soyad yalnız baş harfle gösterilir.
+- Veri minimizasyonu: belge dosyası saklanmaz; yapay zeka sağlayıcısına yalnızca maskeli metin gider; kimlik adı profillere, kişi aramasına veya bildirimlere dahil edilmez.
 - Saklama ve imha: `npm run purge` (ve uygulama içi tetikleme) süresi geçmiş maskeli metinleri, oturumları, şifre sıfırlama jetonlarını ve giriş kayıtlarını temizler.
 - İlgili kişi hakları: veriler JSON olarak indirilebilir, rıza geri alınabilir, hesap kalıcı olarak silinebilir (kayıtlara bağlı veriler cascade ile silinir; denetim kayıtları ve şikayetler kalır, kullanıcı alanları boşalır).
 - Güvenlik: scrypt şifre özeti, httpOnly ve SameSite=Lax oturum çerezi (üretimde Secure), oturum jetonunun veritabanında SHA-256 özeti, değişiklik isteklerinde Origin kontrolü, hız sınırları, yönetici eylemleri için denetim kaydı (`AdminAuditLog`). Belge içeriği ve maskeli metin hiçbir zaman loglanmaz.

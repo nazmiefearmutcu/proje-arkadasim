@@ -1,6 +1,7 @@
 // Ayarlar formlarının sınırları. İstemci ve sunucu aynı değerleri kullanır; bu yüzden zod gibi
 // sunucu kütüphanelerine bağımlı olmayan ayrı bir dosyada tutulur.
 
+export const PREFERRED_NAME_MAX = 60;
 export const BIO_MAX = 300;
 export const SKILLS_MAX = 15;
 export const INTERESTS_MAX = 10;

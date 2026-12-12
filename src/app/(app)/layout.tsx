@@ -26,8 +26,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         user={
           user
             ? {
-                firstName: user.firstName,
-                lastName: user.lastName,
+                preferredName: user.preferredName,
                 username: user.username,
                 avatarPath: user.avatarPath,
                 disciplineGroup: user.disciplineGroup,

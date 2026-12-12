@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { PREFERRED_NAME_MAX } from "@/lib/settings/limits";
 import { validatePasswordStrength } from "./password-rules";
 
 // Kimlik formlarının doğrulama şemaları. Saf modül: istemci formları da kullanır (Node modülü yok).
@@ -46,6 +47,26 @@ function nameField(label: string) {
     );
 }
 
+/** Kimlikteki ad ve soyad yalnızca belge doğrulamasında istenir. */
+export const verificationNameSchema = z.object({
+  firstName: nameField("Ad"),
+  lastName: nameField("Soyad"),
+});
+
+/** Herkese açık isim tek sözcük ya da takma ad olabilir. */
+export const preferredNameSchema = z
+  .string({ error: "Tercih edilen isim gerekli." })
+  .transform(normalizeName)
+  .pipe(
+    z.string()
+      .min(1, { message: "Tercih edilen isim gerekli." })
+      .max(PREFERRED_NAME_MAX, { message: `En fazla ${PREFERRED_NAME_MAX} karakter kullanabilirsin.` })
+      .regex(/\p{L}/u, { message: "En az bir harf kullan." })
+      .regex(/^[\p{L}\p{M}\p{N} .'’_-]+$/u, {
+        message: "Harf, rakam, boşluk, nokta, kesme işareti, alt çizgi ve tire kullanabilirsin.",
+      }),
+  );
+
 export const usernameSchema = z
   .string({ error: "Kullanıcı adı gerekli." })
   .transform((value) => value.trim().toLowerCase())
@@ -81,8 +102,7 @@ const passwordField = z.string({ error: "Şifre gerekli." }).superRefine((value,
 
 /** Hesap alanları (kayıt adımı 1). Şifre tekrarı eşleşmesi aşağıda, her şemada ayrıca denetlenir. */
 const accountBase = z.object({
-  firstName: nameField("Ad"),
-  lastName: nameField("Soyad"),
+  preferredName: preferredNameSchema,
   email: emailSchema,
   username: usernameSchema,
   password: passwordField,

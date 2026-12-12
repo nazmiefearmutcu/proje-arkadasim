@@ -14,8 +14,11 @@ model User {
   id                 String   @id @default(cuid())
   email              String   @unique
   passwordHash       String
+  // Yalnız belge doğrulaması için. Doğrulama öncesinde boş bırakılır.
   firstName          String
   lastName           String
+  // Herkese açık isim. Belirlenmemişse yalnız kullanıcı adı gösterilir.
+  preferredName      String?
   username           String   @unique
   avatarPath         String?
   bio                String?

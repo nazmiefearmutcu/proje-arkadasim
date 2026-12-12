@@ -31,10 +31,16 @@ function pdfFile(size = 64): File {
 
 function buildRequest(options: {
   file?: File | null;
+  omitName?: boolean;
   origin?: string | null;
   contentLength?: string;
 }): Request {
   const form = new FormData();
+  if (!options.omitName) {
+    form.append("firstName", "  Ayşe  Nur ");
+    form.append("lastName", "Kılıç");
+  }
+  form.append("preferredName", "Mavi");
   if (options.file) form.append("belge", options.file);
   const headers: Record<string, string> = { host: HOST };
   if (options.origin !== null) headers.origin = options.origin ?? SAME_ORIGIN;
@@ -104,6 +110,12 @@ describe("POST /api/verification", () => {
     expect(verify).not.toHaveBeenCalled();
   });
 
+  it("sadece tercih edilen isim ile belge doğrulanamaz", async () => {
+    const response = await POST(buildRequest({ file: pdfFile(), omitName: true }));
+    expect(response.status).toBe(400);
+    expect(verify).not.toHaveBeenCalled();
+  });
+
   it("geçerli bir belgeyi doğrulayıp sonucu JSON olarak döner", async () => {
     const response = await POST(buildRequest({ file: pdfFile() }));
 
@@ -114,7 +126,10 @@ describe("POST /api/verification", () => {
       consumedAttempt: true,
     });
     expect(verify).toHaveBeenCalledTimes(1);
-    expect(verify.mock.calls[0][0]).toMatchObject({ userId: "user-1" });
+    expect(verify.mock.calls[0][0]).toMatchObject({
+      userId: "user-1",
+      name: { firstName: "Ayşe Nur", lastName: "Kılıç" },
+    });
   });
 
   it("beklenmeyen hata 500 ile genel ERROR mesajı döner", async () => {

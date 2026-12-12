@@ -12,7 +12,6 @@ import { PageHeader } from "@/components/ui/page-header";
 import { Tabs, type TabItem } from "@/components/ui/tabs";
 import { focusRing } from "@/components/ui/styles";
 import { requireVerified } from "@/lib/auth/guards";
-import { displayName } from "@/lib/permissions";
 import { listIncomingInvites } from "@/lib/social/network-queries";
 import { createIntroductions, getSuggestions } from "@/lib/social/suggestions";
 import { getFollowCounts, listFollowers, listFollowing } from "@/lib/social/follow-queries";
@@ -49,24 +48,16 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
       <Tabs items={items} active={tab} basePath="/network" label="Network sekmeleri" />
 
       <div className="pt-4">
-        {tab === "davetler" ? <InvitesTab invites={invites} viewer={viewer} /> : null}
-        {tab === "tanistirmalar" ? <IntroductionsTab viewerId={viewer.id} viewer={viewer} /> : null}
-        {tab === "takipciler" ? <FollowersTab viewerId={viewer.id} viewer={viewer} /> : null}
-        {tab === "takip" ? <FollowingTab viewerId={viewer.id} viewer={viewer} /> : null}
+        {tab === "davetler" ? <InvitesTab invites={invites} /> : null}
+        {tab === "tanistirmalar" ? <IntroductionsTab viewerId={viewer.id} /> : null}
+        {tab === "takipciler" ? <FollowersTab viewerId={viewer.id} /> : null}
+        {tab === "takip" ? <FollowingTab viewerId={viewer.id} /> : null}
       </div>
     </>
   );
 }
 
-type Viewer = Parameters<typeof displayName>[1];
-
-async function InvitesTab({
-  invites,
-  viewer,
-}: {
-  invites: Awaited<ReturnType<typeof listIncomingInvites>>;
-  viewer: Viewer;
-}) {
+function InvitesTab({ invites }: { invites: Awaited<ReturnType<typeof listIncomingInvites>> }) {
   if (invites.length === 0) {
     return (
       <EmptyState
@@ -94,7 +85,7 @@ async function InvitesTab({
             </h2>
             <div className="flex flex-col gap-1">
               <span className="t-meta text-ink-3">Davet eden</span>
-              <UserRow person={invite.inviter} name={displayName(invite.inviter, viewer)} />
+              <UserRow person={invite.inviter} />
             </div>
             <div className="flex flex-wrap gap-1.5">
               <Chip>{invite.roleTitle ?? "Beceri fark etmez"}</Chip>
@@ -110,7 +101,7 @@ async function InvitesTab({
   );
 }
 
-async function IntroductionsTab({ viewerId, viewer }: { viewerId: string; viewer: Viewer }) {
+async function IntroductionsTab({ viewerId }: { viewerId: string }) {
   await createIntroductions(viewerId);
   const suggestions = await getSuggestions(viewerId, 12);
 
@@ -133,7 +124,6 @@ async function IntroductionsTab({ viewerId, viewer }: { viewerId: string; viewer
             <li key={suggestion.person.id}>
               <UserRow
                 person={suggestion.person}
-                name={displayName(suggestion.person, viewer)}
                 reason={suggestion.reason || undefined}
                 action={
                   <div className="flex flex-col items-end gap-1">
@@ -150,7 +140,7 @@ async function IntroductionsTab({ viewerId, viewer }: { viewerId: string; viewer
   );
 }
 
-async function FollowersTab({ viewerId, viewer }: { viewerId: string; viewer: Viewer }) {
+async function FollowersTab({ viewerId }: { viewerId: string }) {
   const entries = await listFollowers(viewerId, viewerId);
 
   if (entries.length === 0) {
@@ -173,7 +163,6 @@ async function FollowersTab({ viewerId, viewer }: { viewerId: string; viewer: Vi
         <li key={entry.person.id}>
           <UserRow
             person={entry.person}
-            name={displayName(entry.person, viewer)}
             action={<FollowButton userId={entry.person.id} initialFollowing={entry.viewerFollows} />}
           />
         </li>
@@ -182,7 +171,7 @@ async function FollowersTab({ viewerId, viewer }: { viewerId: string; viewer: Vi
   );
 }
 
-async function FollowingTab({ viewerId, viewer }: { viewerId: string; viewer: Viewer }) {
+async function FollowingTab({ viewerId }: { viewerId: string }) {
   const entries = await listFollowing(viewerId, viewerId);
 
   if (entries.length === 0) {
@@ -205,7 +194,6 @@ async function FollowingTab({ viewerId, viewer }: { viewerId: string; viewer: Vi
         <li key={entry.person.id}>
           <UserRow
             person={entry.person}
-            name={displayName(entry.person, viewer)}
             action={<FollowButton userId={entry.person.id} initialFollowing={entry.viewerFollows} />}
           />
         </li>

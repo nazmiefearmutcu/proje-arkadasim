@@ -1,22 +1,29 @@
 import { describe, expect, it } from "vitest";
 import { FALLBACK_TEXT, formatNotification } from "./format";
 
-const actor = { firstName: "Ayşe", lastName: "Nur Kılıç", username: "aysenur" };
+const actor = { preferredName: "Deniz", username: "aysenur" };
 const project = { id: "proj1", title: "Akıllı Sera" };
 const FALLBACK = { text: FALLBACK_TEXT, href: "/bildirimler" };
 
 describe("formatNotification", () => {
   it("FOLLOW links to the follower's profile", () => {
     expect(formatNotification({ type: "FOLLOW", data: {}, actor })).toEqual({
-      text: "Ayşe Nur Kılıç seni takip etmeye başladı.",
+      text: "Deniz seni takip etmeye başladı.",
       href: "/u/aysenur",
       icon: "follow",
     });
   });
 
+  it("uses the username for older accounts without a preferred name", () => {
+    const legacyActor = { ...actor, preferredName: null, firstName: "Ayşe", lastName: "Kılıç" };
+    expect(formatNotification({ type: "FOLLOW", data: {}, actor: legacyActor }).text).toBe(
+      "aysenur seni takip etmeye başladı.",
+    );
+  });
+
   it("JOIN_REQUEST links to the applications section of the project", () => {
     expect(formatNotification({ type: "JOIN_REQUEST", data: {}, actor, project })).toEqual({
-      text: "Ayşe Nur Kılıç, “Akıllı Sera” projene katılmak istiyor.",
+      text: "Deniz, “Akıllı Sera” projene katılmak istiyor.",
       href: "/projeler/proj1#basvurular",
       icon: "request",
     });
@@ -37,7 +44,7 @@ describe("formatNotification", () => {
 
   it("INVITE links to the invitations tab of the network", () => {
     expect(formatNotification({ type: "INVITE", data: {}, actor, project })).toEqual({
-      text: "Ayşe Nur Kılıç seni “Akıllı Sera” projesine davet etti.",
+      text: "Deniz seni “Akıllı Sera” projesine davet etti.",
       href: "/network?sekme=davetler",
       icon: "invite",
     });
@@ -45,12 +52,12 @@ describe("formatNotification", () => {
 
   it("INVITE_ACCEPTED and INVITE_DECLINED link to the project", () => {
     expect(formatNotification({ type: "INVITE_ACCEPTED", data: {}, actor, project })).toEqual({
-      text: "Ayşe Nur Kılıç, “Akıllı Sera” davetini kabul etti.",
+      text: "Deniz, “Akıllı Sera” davetini kabul etti.",
       href: "/projeler/proj1",
       icon: "accepted",
     });
     expect(formatNotification({ type: "INVITE_DECLINED", data: {}, actor, project })).toEqual({
-      text: "Ayşe Nur Kılıç, “Akıllı Sera” davetini kabul etmedi.",
+      text: "Deniz, “Akıllı Sera” davetini kabul etmedi.",
       href: "/projeler/proj1",
       icon: "rejected",
     });
@@ -58,7 +65,7 @@ describe("formatNotification", () => {
 
   it("MESSAGE_REQUEST links to the requests tab of messages", () => {
     expect(formatNotification({ type: "MESSAGE_REQUEST", data: {}, actor })).toEqual({
-      text: "Ayşe Nur Kılıç sana mesaj isteği gönderdi.",
+      text: "Deniz sana mesaj isteği gönderdi.",
       href: "/mesajlar?sekme=istekler",
       icon: "message",
     });
@@ -68,7 +75,7 @@ describe("formatNotification", () => {
     expect(
       formatNotification({ type: "MESSAGE_REQUEST_ACCEPTED", data: {}, actor, conversationId: "conv9" }),
     ).toEqual({
-      text: "Ayşe Nur Kılıç mesaj isteğini kabul etti.",
+      text: "Deniz mesaj isteğini kabul etti.",
       href: "/mesajlar/conv9",
       icon: "message",
     });
@@ -97,7 +104,7 @@ describe("formatNotification", () => {
     expect(
       formatNotification({ type: "INTRODUCTION", data: { reason: "İkiniz de robotik ilgileniyorsunuz." }, actor }),
     ).toEqual({
-      text: "Seni Ayşe Nur Kılıç ile tanıştıralım: İkiniz de robotik ilgileniyorsunuz.",
+      text: "Seni Deniz ile tanıştıralım: İkiniz de robotik ilgileniyorsunuz.",
       href: "/u/aysenur",
       icon: "intro",
     });
@@ -105,7 +112,7 @@ describe("formatNotification", () => {
 
   it("NEW_PROJECT_FROM_FOLLOWING links to the project", () => {
     expect(formatNotification({ type: "NEW_PROJECT_FROM_FOLLOWING", data: {}, actor, project })).toEqual({
-      text: "Ayşe Nur Kılıç yeni bir proje paylaştı: “Akıllı Sera”",
+      text: "Deniz yeni bir proje paylaştı: “Akıllı Sera”",
       href: "/projeler/proj1",
       icon: "project",
     });

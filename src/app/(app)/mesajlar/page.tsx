@@ -42,7 +42,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ s
           ) : (
             <ul className="flex flex-col divide-y divide-line pt-2">
               {chats.map((row) => (
-                <ConversationItem key={row.id} row={row} viewer={user} />
+                <ConversationItem key={row.id} row={row} />
               ))}
             </ul>
           )
@@ -51,7 +51,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ s
         ) : (
           <ul className="flex flex-col divide-y divide-line pt-2">
             {requests.map((row) => (
-              <RequestItem key={row.id} row={row} viewer={user} />
+              <RequestItem key={row.id} row={row} />
             ))}
           </ul>
         )}

@@ -17,6 +17,7 @@ import {
   stepsFor,
 } from "./upload-flow";
 import type { UploadResult } from "./upload-flow";
+import { useVerificationName } from "./verification-name";
 
 const ACCEPT = "application/pdf,image/jpeg,image/png,image/webp";
 const ALLOWED_TYPES = ["application/pdf", "image/jpeg", "image/png", "image/webp"];
@@ -51,6 +52,7 @@ function formatSize(bytes: number): string {
  */
 export function Uploader({ aiConsent, remaining }: { aiConsent: boolean; remaining: number }) {
   const router = useRouter();
+  const readName = useVerificationName();
   const inputRef = useRef<HTMLInputElement>(null);
   const controllerRef = useRef<AbortController | null>(null);
   const [file, setFile] = useState<File | null>(null);
@@ -108,6 +110,8 @@ export function Uploader({ aiConsent, remaining }: { aiConsent: boolean; remaini
 
   async function send() {
     if (!file) return;
+    const name = readName();
+    if (!name) return;
     setResult(null);
     setError(null);
     setStep(0);
@@ -115,6 +119,8 @@ export function Uploader({ aiConsent, remaining }: { aiConsent: boolean; remaini
 
     const body = new FormData();
     body.append("belge", file);
+    body.append("firstName", name.firstName);
+    body.append("lastName", name.lastName);
 
     const controller = new AbortController();
     controllerRef.current = controller;

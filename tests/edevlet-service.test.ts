@@ -8,6 +8,7 @@ import { createUser, resetDb } from "./helpers/db";
 
 // Gerçek kişiye ait olmayan, kontrol haneleri tutan test numarası.
 const TCKN = "10000000146";
+const NAME = { firstName: "Ayşe Nur", lastName: "Yılmaz" };
 const BARCODE = "YOKOB-1234-ABCD-5678";
 
 const STUDENT_TEXT = (name: string, date = todayTr()) => `ÖĞRENCİ BELGESİ
@@ -89,15 +90,17 @@ describe("verifyBarcode (e-Devlet barkodu)", () => {
     setEDevletClientForTests(null);
   });
 
-  async function unverified(firstName = "Ayşe Nur", lastName = "Yılmaz") {
-    return createUser({ firstName, lastName, verificationStatus: "UNVERIFIED", university: null, department: null, verifiedAt: null });
+  async function unverified(firstName = "", lastName = "") {
+    return createUser({ firstName, lastName, preferredName: "Mavi", verificationStatus: "UNVERIFIED", university: null, department: null, verifiedAt: null });
   }
 
   it("e-Devlet'in bulduğu ve adı tutan öğrenci belgesini anında onaylar, profili yazar", async () => {
     const user = await unverified();
     const client = useClient(() => ({ kind: "FOUND", text: STUDENT_TEXT("AYŞE NUR YILMAZ"), pdf: null }));
 
-    const outcome = await verifyBarcode({ userId: user.id, barcode: BARCODE.toLowerCase(), tckn: TCKN });
+    const outcome = await verifyBarcode({
+      name: { ...NAME, firstName: " Ayşe   Nur " }, userId: user.id, barcode: BARCODE.toLowerCase(), tckn: TCKN,
+    });
 
     expect(outcome).toEqual({ status: "APPROVED", message: BARCODE_MESSAGES.APPROVED });
     expect(client.queries).toEqual([{ barcode: BARCODE, tckn: TCKN }]);
@@ -112,6 +115,9 @@ describe("verifyBarcode (e-Devlet barkodu)", () => {
       classYear: 3,
     });
     expect(updated.disciplineGroup).not.toBeNull();
+    expect(updated).toMatchObject({ ...NAME, preferredName: "Mavi" });
+    expect(updated.searchText).toContain("mavi");
+    expect(updated.searchText).not.toMatch(/ayse|yilmaz/);
 
     const attempt = await db.verificationAttempt.findFirstOrThrow({ where: { userId: user.id } });
     expect(attempt).toMatchObject({ status: "APPROVED", source: "EDEVLET", nameMatch: true, maskedText: null });
@@ -122,26 +128,39 @@ describe("verifyBarcode (e-Devlet barkodu)", () => {
     expect(await db.notification.count({ where: { userId: user.id, type: "VERIFICATION_RESULT" } })).toBe(1);
   });
 
-  it("ad tutmazsa reddeder", async () => {
-    const user = await unverified();
+  it("kimlik adını vermeden e-Devlet sorgusu yapılamaz, deneme hakkı tüketilmez", async () => {
+    const user = await unverified(NAME.firstName, NAME.lastName);
+    const client = useClient(() => ({ kind: "NOT_FOUND", message: "" }));
+    const outcome = await verifyBarcode({
+      name: { ...NAME, lastName: "   " }, userId: user.id, barcode: BARCODE, tckn: TCKN,
+    });
+    expect(outcome.status).toBe("ERROR");
+    expect(client.queries).toHaveLength(0);
+    expect(await db.verificationAttempt.count()).toBe(0);
+  });
+
+  it("ad tutmazsa kayıtlı ad eşleşse de reddeder ve kayıtlı adı değiştirmez", async () => {
+    const user = await unverified("Mehmet", "Kaya");
     useClient(() => ({ kind: "FOUND", text: STUDENT_TEXT("MEHMET KAYA"), pdf: null }));
 
-    const outcome = await verifyBarcode({ userId: user.id, barcode: BARCODE, tckn: TCKN });
+    const outcome = await verifyBarcode({ name: NAME, userId: user.id, barcode: BARCODE, tckn: TCKN });
 
     expect(outcome).toEqual({ status: "REJECTED", message: REASON_NAME_MISMATCH });
-    expect((await db.user.findUniqueOrThrow({ where: { id: user.id } })).verificationStatus).toBe("REJECTED");
+    expect(await db.user.findUniqueOrThrow({ where: { id: user.id } })).toMatchObject({
+      verificationStatus: "REJECTED", firstName: "Mehmet", lastName: "Kaya", preferredName: "Mavi",
+    });
   });
 
   it("tanımsız barkodu ve tutmayan kimlik noyu alan hatasıyla reddeder", async () => {
     const user = await unverified();
     useClient(() => ({ kind: "NOT_FOUND", message: "tanımlı değil" }));
-    expect(await verifyBarcode({ userId: user.id, barcode: BARCODE, tckn: TCKN })).toMatchObject({
+    expect(await verifyBarcode({ name: NAME, userId: user.id, barcode: BARCODE, tckn: TCKN })).toMatchObject({
       status: "REJECTED",
       fieldErrors: { barcode: BARCODE_MESSAGES.NOT_FOUND },
     });
 
     useClient(() => ({ kind: "MISMATCH", message: "uyuşmuyor" }));
-    expect(await verifyBarcode({ userId: user.id, barcode: BARCODE, tckn: TCKN })).toMatchObject({
+    expect(await verifyBarcode({ name: NAME, userId: user.id, barcode: BARCODE, tckn: TCKN })).toMatchObject({
       status: "REJECTED",
       fieldErrors: { tckn: BARCODE_MESSAGES.MISMATCH },
     });
@@ -152,7 +171,7 @@ describe("verifyBarcode (e-Devlet barkodu)", () => {
     const user = await unverified();
     useClient(() => ({ kind: "FOUND", text: YOK_TEXT("AYŞE NUR YILMAZ", todayTr(3), todayTr(400)), pdf: null }));
 
-    const outcome = await verifyBarcode({ userId: user.id, barcode: BARCODE, tckn: TCKN });
+    const outcome = await verifyBarcode({ name: NAME, userId: user.id, barcode: BARCODE, tckn: TCKN });
 
     expect(outcome).toEqual({ status: "APPROVED", message: BARCODE_MESSAGES.APPROVED });
     expect(await db.user.findUniqueOrThrow({ where: { id: user.id } })).toMatchObject({
@@ -171,7 +190,7 @@ describe("verifyBarcode (e-Devlet barkodu)", () => {
     const warning = "Bilgileriniz değiştiğinden belge geçersizdir. Belgeyi yeniden oluşturunuz.";
     useClient(() => ({ kind: "INVALID", message: warning }));
 
-    const outcome = await verifyBarcode({ userId: user.id, barcode: BARCODE, tckn: TCKN });
+    const outcome = await verifyBarcode({ name: NAME, userId: user.id, barcode: BARCODE, tckn: TCKN });
 
     expect(outcome).toEqual({ status: "REJECTED", message: invalidDocumentMessage(warning) });
     expect(outcome.message).toContain(warning);
@@ -182,7 +201,7 @@ describe("verifyBarcode (e-Devlet barkodu)", () => {
     const user = await unverified();
     useClient(() => ({ kind: "UNAVAILABLE", reason: "captcha" }));
 
-    const outcome = await verifyBarcode({ userId: user.id, barcode: BARCODE, tckn: TCKN });
+    const outcome = await verifyBarcode({ name: NAME, userId: user.id, barcode: BARCODE, tckn: TCKN });
 
     expect(outcome).toEqual({ status: "ERROR", message: BARCODE_MESSAGES.UNAVAILABLE });
     expect(await db.verificationAttempt.count()).toBe(0);
@@ -193,7 +212,7 @@ describe("verifyBarcode (e-Devlet barkodu)", () => {
     const user = await unverified();
     const client = useClient(() => ({ kind: "NOT_FOUND", message: "" }));
 
-    const outcome = await verifyBarcode({ userId: user.id, barcode: "ab", tckn: "12345678901" });
+    const outcome = await verifyBarcode({ name: NAME, userId: user.id, barcode: "ab", tckn: "12345678901" });
 
     expect(outcome.status).toBe("ERROR");
     expect(outcome.fieldErrors).toEqual({ barcode: BARCODE_MESSAGES.INVALID_BARCODE, tckn: BARCODE_MESSAGES.INVALID_TCKN });
@@ -216,7 +235,7 @@ describe("verifyBarcode (e-Devlet barkodu)", () => {
     });
     useClient(() => ({ kind: "FOUND", text: STUDENT_TEXT("AYŞE NUR YILMAZ"), pdf: null }));
 
-    const outcome = await verifyBarcode({ userId: user.id, barcode: BARCODE, tckn: TCKN });
+    const outcome = await verifyBarcode({ name: NAME, userId: user.id, barcode: BARCODE, tckn: TCKN });
 
     expect(outcome.status).toBe("APPROVED");
     const attempts = await db.verificationAttempt.findMany({ where: { userId: user.id } });
@@ -235,25 +254,28 @@ describe("verifyBarcode (e-Devlet barkodu)", () => {
     const user = await unverified();
     useClient(() => ({ kind: "FOUND", text: "ÖĞRENCİ BELGESİ\nAYŞE NUR YILMAZ\nbelgenin geri kalanı okunamadı", pdf: null }));
 
-    const outcome = await verifyBarcode({ userId: user.id, barcode: BARCODE, tckn: TCKN });
+    const outcome = await verifyBarcode({ name: NAME, userId: user.id, barcode: BARCODE, tckn: TCKN });
 
     expect(outcome).toEqual({ status: "MANUAL_REVIEW", message: REASON_REVIEW });
     const attempt = await db.verificationAttempt.findFirstOrThrow({ where: { userId: user.id } });
     expect(attempt.status).toBe("MANUAL_REVIEW");
     expect(attempt.maskedText).not.toBeNull();
     expect(attempt.maskedText).not.toContain("YILMAZ");
+    expect(await db.user.findUniqueOrThrow({ where: { id: user.id } })).toMatchObject({
+      ...NAME, preferredName: "Mavi", verificationStatus: "MANUAL_REVIEW",
+    });
   });
 
   it("kaydı silinmiş öğrenciyi ve 6 aydan eski öğrenci belgesini reddeder", async () => {
     const user = await unverified();
     useClient(() => ({ kind: "FOUND", text: STUDENT_TEXT("AYŞE NUR YILMAZ").replace("Aktif Öğrenci", "Kaydı Silinmiş"), pdf: null }));
-    expect(await verifyBarcode({ userId: user.id, barcode: BARCODE, tckn: TCKN })).toEqual({
+    expect(await verifyBarcode({ name: NAME, userId: user.id, barcode: BARCODE, tckn: TCKN })).toEqual({
       status: "REJECTED",
       message: BARCODE_MESSAGES.INACTIVE,
     });
 
     useClient(() => ({ kind: "FOUND", text: STUDENT_TEXT("AYŞE NUR YILMAZ", todayTr(200)), pdf: null }));
-    expect(await verifyBarcode({ userId: user.id, barcode: "YOKOB-9999-ABCD-0000", tckn: TCKN })).toEqual({
+    expect(await verifyBarcode({ name: NAME, userId: user.id, barcode: "YOKOB-9999-ABCD-0000", tckn: TCKN })).toEqual({
       status: "REJECTED",
       message: BARCODE_MESSAGES.TOO_OLD,
     });
@@ -262,11 +284,11 @@ describe("verifyBarcode (e-Devlet barkodu)", () => {
   it("başka doğrulanmış hesapta kullanılan barkod için e-Devlet'e sormadan reddeder", async () => {
     const first = await unverified();
     useClient(() => ({ kind: "FOUND", text: STUDENT_TEXT("AYŞE NUR YILMAZ"), pdf: null }));
-    expect((await verifyBarcode({ userId: first.id, barcode: BARCODE, tckn: TCKN })).status).toBe("APPROVED");
+    expect((await verifyBarcode({ name: NAME, userId: first.id, barcode: BARCODE, tckn: TCKN })).status).toBe("APPROVED");
 
     const second = await unverified();
     const client = useClient(() => ({ kind: "FOUND", text: STUDENT_TEXT("AYŞE NUR YILMAZ"), pdf: null }));
-    const outcome = await verifyBarcode({ userId: second.id, barcode: BARCODE, tckn: TCKN });
+    const outcome = await verifyBarcode({ name: NAME, userId: second.id, barcode: BARCODE, tckn: TCKN });
 
     expect(outcome).toEqual({ status: "REJECTED", message: REASON_REUSED });
     expect(client.queries).toHaveLength(0);
@@ -277,7 +299,7 @@ describe("verifyBarcode (e-Devlet barkodu)", () => {
     process.env.EDEVLET_VERIFICATION = "off";
     const client = useClient(() => ({ kind: "NOT_FOUND", message: "" }));
 
-    expect(await verifyBarcode({ userId: user.id, barcode: BARCODE, tckn: TCKN })).toEqual({
+    expect(await verifyBarcode({ name: NAME, userId: user.id, barcode: BARCODE, tckn: TCKN })).toEqual({
       status: "ERROR",
       message: BARCODE_MESSAGES.DISABLED,
     });

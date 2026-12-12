@@ -253,14 +253,16 @@ describe("approveAttemptAction", () => {
     expect(row.status).toBe("MANUAL_REVIEW");
   });
 
-  it("onay, kullanıcının ayarlarda yazdığı şehri arama metninde korur", async () => {
+  it("onay, tercih edilen ismi ve şehri aramada korur, kimlik adını eklemez", async () => {
     await loginAs("ADMIN");
-    const pending = await createPendingUser({ city: "İzmir" });
+    const pending = await createUser({ ...PENDING_FIELDS, firstName: "Sırma", lastName: "Atik", preferredName: "Mavi", city: "İzmir" });
     const attempt = await createReviewAttempt(pending.id);
 
     expect((await approveAttemptAction(attempt.id, VALID_FIELDS)).ok).toBe(true);
 
     const user = await db.user.findUniqueOrThrow({ where: { id: pending.id } });
+    expect(user.searchText).toContain("mavi");
+    expect(user.searchText).not.toMatch(/sirma|atik/);
     expect(user.searchText).toContain("izmir");
     expect(user.searchText).toContain("bilgisayar muhendisligi");
   });

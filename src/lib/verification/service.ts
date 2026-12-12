@@ -4,9 +4,8 @@ import type { Prisma } from "@prisma/client";
 import { MASKED_TEXT_RETENTION_DAYS } from "@/config/legal";
 import { hasActiveConsent } from "@/lib/consent";
 import { db } from "@/lib/db";
-import { parseList } from "@/lib/json-fields";
+import { verificationNameSchema } from "@/lib/auth/schemas";
 import { notify } from "@/lib/notify";
-import { toSearchText } from "@/lib/tr";
 import { decide, profileFromAnalysis, REASON_REUSED, REASON_REVIEW } from "./decision";
 import type { Decision, DecisionStatus } from "./decision";
 import {
@@ -19,8 +18,8 @@ import {
 } from "./extract";
 import type { PdfSignals } from "./extract";
 import { maskDocumentText } from "./mask";
-import { wipeDocumentText } from "./wipe";
-import { matchName } from "./name-match";
+import { applyVerification } from "./profile";
+import { matchName, type VerificationName } from "./name-match";
 import { getVerifierProvider } from "./providers";
 import type { AiAnalysis, VerifierProvider } from "./providers";
 import { MAX_DOCUMENT_BYTES, sniffFileType } from "./sniff";
@@ -164,6 +163,7 @@ export async function withDocHashLock<T>(docHash: string, fn: () => Promise<T>):
 export async function verifyDocument(params: {
   userId: string;
   bytes: Uint8Array;
+  name: VerificationName;
 }): Promise<VerificationOutcome> {
   const { userId, bytes } = params;
   // Denetim ve ekleme aynı eşzamanlı adımda (ilk await'ten önce) yapılır; araya başka istek giremez.
@@ -173,34 +173,31 @@ export async function verifyDocument(params: {
   }
   inFlight.add(userId);
   try {
-    return await runVerification(userId, bytes);
+    const name = verificationNameSchema.safeParse(params.name);
+    if (!name.success) return outcome("ERROR", name.error.issues[0].message, false, Date.now());
+    return await runVerification(userId, bytes, name.data);
   } finally {
     inFlight.delete(userId);
     bytes.fill(0);
   }
 }
 
-async function runVerification(userId: string, bytes: Uint8Array): Promise<VerificationOutcome> {
+async function runVerification(userId: string, bytes: Uint8Array, name: VerificationName): Promise<VerificationOutcome> {
   const started = Date.now();
   const run: StartedRun = { userId, started };
 
   // Adım 1: kullanıcı ve doğrulama durumu.
   const user = await db.user.findUnique({
     where: { id: userId },
-    select: {
-      id: true,
-      firstName: true,
-      lastName: true,
-      username: true,
-      verificationStatus: true,
-      skillsJson: true,
-      interestsJson: true,
-      city: true,
-    },
+    select: { verificationStatus: true },
   });
   if (!user) return outcome("ERROR", MESSAGES.NO_USER, false, started);
   if (user.verificationStatus === "VERIFIED") {
     return outcome("APPROVED", MESSAGES.ALREADY_VERIFIED, false, started);
+  }
+
+  if (user.verificationStatus === "MANUAL_REVIEW" || user.verificationStatus === "PENDING") {
+    return outcome("MANUAL_REVIEW", REASON_REVIEW, false, started);
   }
 
   const pepper = process.env.DOC_HASH_PEPPER;
@@ -265,11 +262,8 @@ async function runVerification(userId: string, bytes: Uint8Array): Promise<Verif
   }
 
   // Adım 6: yerel ad eşleştirme ve maskeleme.
-  const nameMatch = matchName(text, user.firstName, user.lastName, { fuzzy: source === "OCR" });
-  const { masked: maskedText } = maskDocumentText(text, {
-    firstName: user.firstName,
-    lastName: user.lastName,
-  });
+  const nameMatch = matchName(text, name.firstName, name.lastName, { fuzzy: source === "OCR" });
+  const { masked: maskedText } = maskDocumentText(text, name);
   text = "";
 
   // Adım 7: yapay zeka incelemesi (yalnızca "ai" modunda, açık rıza varsa ve sağlayıcı tanımlıysa).
@@ -333,36 +327,6 @@ async function runVerification(userId: string, bytes: Uint8Array): Promise<Verif
     };
   };
 
-  // APPROVED yalnız AI analizi varken çıkar; bu yüzden profil her zaman dolu olur.
-  const userDataFor = (final: Decision): Prisma.UserUpdateManyMutationInput =>
-    final.status === "APPROVED" && profile
-      ? {
-          verificationStatus: "VERIFIED",
-          verifiedAt: now,
-          academicStatus: profile.academicStatus,
-          university: profile.university,
-          faculty: profile.faculty,
-          department: profile.department,
-          disciplineGroup: profile.disciplineGroup,
-          degreeLevel: profile.degreeLevel,
-          classYear: profile.classYear,
-          graduationYear: profile.graduationYear,
-          // Sıra ayarlar kaydıyla aynı (settings/actions.ts): ad, soyad, kullanıcı adı, üniversite,
-          // fakülte, bölüm, beceriler, ilgi alanları, şehir.
-          searchText: toSearchText(
-            user.firstName,
-            user.lastName,
-            user.username,
-            profile.university,
-            profile.faculty,
-            profile.department,
-            parseList(user.skillsJson),
-            parseList(user.interestsJson),
-            user.city,
-          ),
-        }
-      : { verificationStatus: final.status };
-
   const committed = await withDocHashLock(docHash, () =>
     db.$transaction(async (tx) => {
       let final: Decision = decision;
@@ -379,16 +343,8 @@ async function runVerification(userId: string, bytes: Uint8Array): Promise<Verif
       // Deneme her durumda kaydedilir (sınıra sayılır ve admin geçmişinde görünür).
       await tx.verificationAttempt.create({ data: attemptDataFor(final) });
 
-      // Uzun süren analiz sırasında başka bir yükleme sonucu yazmış olabilir. Doğrulanmış kullanıcı
-      // hiçbir sonuçla düşürülmez; ret de bekleyen bir manuel incelemeyi ezmez.
-      const guard = final.status === "REJECTED" ? ["VERIFIED", "MANUAL_REVIEW"] : ["VERIFIED"];
-      const { count } = await tx.user.updateMany({
-        where: { id: userId, verificationStatus: { notIn: guard } },
-        data: userDataFor(final),
-      });
-      // Onaylanan hesabın belge metni (eski yüklemelerinki dahil) kalıcı olarak silinir.
-      if (final.status === "APPROVED") await wipeDocumentText(tx, userId);
-      if (count > 0) return { final, applied: true, currentStatus: final.status as string | null };
+      const applied = await applyVerification(tx, { userId, name, status: final.status, profile, now });
+      if (applied) return { final, applied: true, currentStatus: final.status as string | null };
 
       const current = await tx.user.findUnique({
         where: { id: userId },

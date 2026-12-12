@@ -18,7 +18,6 @@ import { PageHeader } from "@/components/ui/page-header";
 import { Section } from "@/components/ui/section";
 import { getCurrentUser } from "@/lib/auth/guards";
 import type { CurrentUser } from "@/lib/auth/user-select";
-import { displayName } from "@/lib/permissions";
 import { getHomeFeed, normalizeFeedPage } from "@/lib/social/feed";
 import { getFollowCounts } from "@/lib/social/follow-queries";
 import { getSuggestions } from "@/lib/social/suggestions";
@@ -50,7 +49,7 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
         <div data-wide className="flex flex-col gap-6 xl:grid xl:grid-cols-[minmax(0,1fr)_324px]">
           <section aria-label="Akış" className="flex min-w-0 flex-col gap-4">
             {feed.items.map((project) => (
-              <ProjectCard key={project.id} project={project} viewer={viewer} />
+              <ProjectCard key={project.id} project={project} />
             ))}
             {feed.hasMore ? (
               <ButtonLink href={`/?sayfa=${page + 1}`} variant="secondary" className="w-full">
@@ -107,7 +106,6 @@ async function FeedEmpty({ viewer }: { viewer: CurrentUser }) {
               <li key={suggestion.person.id}>
                 <UserRow
                   person={suggestion.person}
-                  name={displayName(suggestion.person, viewer)}
                   reason={suggestion.reason || undefined}
                   action={<FollowButton userId={suggestion.person.id} initialFollowing={false} />}
                 />
@@ -137,7 +135,6 @@ async function HomeRail({ viewer }: { viewer: CurrentUser }) {
               <li key={suggestion.person.id}>
                 <UserRow
                   person={suggestion.person}
-                  name={displayName(suggestion.person, viewer)}
                   reason={suggestion.reason || undefined}
                   action={<FollowButton userId={suggestion.person.id} initialFollowing={false} />}
                 />

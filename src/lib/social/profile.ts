@@ -1,6 +1,6 @@
 import type { CurrentUser } from "@/lib/auth/user-select";
 import { db } from "@/lib/db";
-import { projectCardInclude, toProjectCardData, type ProjectCardData } from "@/lib/dto";
+import { personSummarySelect, projectCardInclude, toProjectCardData, type ProjectCardData } from "@/lib/dto";
 import { parseList } from "@/lib/json-fields";
 import { getViewerOpenProjectsForInvite, type OpenProjectForInvite } from "@/lib/projects/queries";
 import { getFollowCounts, getFollowState, type FollowCounts, type FollowState } from "./follow-queries";
@@ -12,8 +12,7 @@ const PROJECT_LIMIT = 50;
 export interface ProfilePerson {
   id: string;
   username: string;
-  firstName: string;
-  lastName: string;
+  preferredName: string | null;
   avatarPath: string | null;
   bio: string | null;
   city: string | null;
@@ -72,23 +71,14 @@ export async function loadProfile(username: string, viewer: CurrentUser): Promis
   const row = await db.user.findUnique({
     where: { id: user.id },
     select: {
-      id: true,
-      username: true,
-      firstName: true,
-      lastName: true,
-      avatarPath: true,
+      ...personSummarySelect,
       bio: true,
       city: true,
-      university: true,
       faculty: true,
-      department: true,
-      disciplineGroup: true,
-      academicStatus: true,
       degreeLevel: true,
       classYear: true,
       graduationYear: true,
       lookingForProject: true,
-      verificationStatus: true,
       skillsJson: true,
       interestsJson: true,
     },
@@ -144,8 +134,7 @@ export async function loadProfile(username: string, viewer: CurrentUser): Promis
     person: {
       id: row.id,
       username: row.username,
-      firstName: row.firstName,
-      lastName: row.lastName,
+      preferredName: row.preferredName,
       avatarPath: row.avatarPath,
       bio: row.bio,
       city: row.city,

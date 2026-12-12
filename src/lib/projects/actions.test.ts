@@ -427,7 +427,7 @@ describe("team management", () => {
 
   it("davet araması doğrulanmış, üye olmayan ve engellenmemiş kişileri döner", async () => {
     const owner = await createUser();
-    const candidate = await createUser({ firstName: "Elif", lastName: "Kaya", username: "elif-kaya" });
+    const candidate = await createUser({ preferredName: "Elif", firstName: "Büşra", lastName: "Kaya", username: "sky" });
     const blocked = await createUser({ firstName: "Elif", lastName: "Arslan", username: "elif-arslan" });
     await createUser({ firstName: "Elif", lastName: "Yıldız", username: "elif-yildiz", verificationStatus: "UNVERIFIED" });
     const { project } = await seedProject(owner.id, 2);
@@ -436,7 +436,13 @@ describe("team management", () => {
 
     const result = await searchInvitableUsersAction(project.id, "elif");
     expect(result.ok).toBe(true);
-    if (result.ok) expect(result.data?.map((person) => person.id)).toEqual([candidate.id]);
+    if (result.ok) {
+      expect(result.data?.map((person) => person.id)).toEqual([candidate.id]);
+      expect(result.data?.[0]?.preferredName).toBe("Elif");
+      expect(result.data?.[0]).not.toHaveProperty("firstName");
+      expect(result.data?.[0]).not.toHaveProperty("lastName");
+    }
+    expect(await searchInvitableUsersAction(project.id, "Büşra")).toEqual({ ok: true, data: [] });
   });
 
   it("proje silme yalnız sahip için çalışır", async () => {

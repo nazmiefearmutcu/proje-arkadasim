@@ -30,7 +30,7 @@ const NEAR_BOTTOM_PX = 96;
 export interface ChatOther {
   id: string;
   username: string;
-  /** Görüntüleyiciye göre ad (sunucuda `displayName` ile seçilir). */
+  /** Tercih edilen isim (sunucuda `displayName` ile seçilir). */
   name: string;
   avatarPath: string | null;
   disciplineGroup: string | null;

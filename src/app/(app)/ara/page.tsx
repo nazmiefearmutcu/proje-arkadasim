@@ -9,7 +9,6 @@ import { PageHeader } from "@/components/ui/page-header";
 import { focusRing } from "@/components/ui/styles";
 import { getCurrentUser, type CurrentUser } from "@/lib/auth/guards";
 import { cn } from "@/lib/cn";
-import { displayName } from "@/lib/permissions";
 import { isSearchableQuery, searchPeople, searchProjects } from "@/lib/search";
 import { getSearchSuggestions, suggestionToQuery } from "@/lib/search-suggestions";
 
@@ -77,7 +76,7 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
 
           <div className="mt-4">
             {tab === "projeler" ? (
-              <ProjectResults q={q} viewer={viewer} />
+              <ProjectResults q={q} />
             ) : (
               <PeopleResults q={q} viewer={viewer} nextPath={hrefFor("kisiler")} />
             )}
@@ -115,7 +114,7 @@ function Suggestions({ viewer }: { viewer: CurrentUser | null }) {
   );
 }
 
-async function ProjectResults({ q, viewer }: { q: string; viewer: CurrentUser | null }) {
+async function ProjectResults({ q }: { q: string }) {
   if (!isSearchableQuery(q)) return <ShortQuery />;
 
   const projects = await searchProjects(q);
@@ -133,12 +132,11 @@ async function ProjectResults({ q, viewer }: { q: string; viewer: CurrentUser | 
     );
   }
 
-  const viewerView = viewer ? { verificationStatus: viewer.verificationStatus, role: viewer.role } : null;
   return (
     <ul className="flex flex-col gap-4">
       {projects.map((project) => (
         <li key={project.id}>
-          <ProjectCard project={project} viewer={viewerView} />
+          <ProjectCard project={project} />
         </li>
       ))}
     </ul>
@@ -184,7 +182,6 @@ async function PeopleResults({
     );
   }
 
-  const viewerView = { verificationStatus: viewer.verificationStatus, role: viewer.role };
   return (
     <ul className="flex flex-col divide-y divide-line">
       {results.map(({ person, following }) => (
@@ -192,7 +189,6 @@ async function PeopleResults({
           {/* Ad ve resim profile bağlanır; 375 px'te adın görünmesi için tek eylem Takip et. */}
           <UserRow
             person={person}
-            name={displayName(person, viewerView)}
             href={`/u/${person.username}`}
             action={<FollowButton userId={person.id} initialFollowing={following} />}
           />

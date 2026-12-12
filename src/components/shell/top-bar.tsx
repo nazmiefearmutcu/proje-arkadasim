@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Logo } from "@/components/common/logo";
 import { focusRing } from "@/components/ui/styles";
 import type { Counters } from "@/lib/counters";
+import { displayName } from "@/lib/display-name";
 import { getSearchSuggestions, type SuggestionUser } from "@/lib/search-suggestions";
 import { AvatarMenu } from "./avatar-menu";
 import { NotificationBell } from "./notification-bell";
@@ -9,8 +10,7 @@ import { SearchBar } from "./search-bar";
 
 /** Üst bar için oturum açık kullanıcının alanları. Yalnız kendi görünümü için kullanılır. */
 export interface TopBarUser extends SuggestionUser {
-  firstName: string;
-  lastName: string;
+  preferredName: string | null;
   username: string;
   avatarPath: string | null;
   verificationStatus: string;
@@ -45,7 +45,7 @@ export function TopBar({ user, counters, logout }: TopBarProps) {
             user={
               user
                 ? {
-                    name: `${user.firstName} ${user.lastName}`.trim(),
+                    name: displayName(user),
                     username: user.username,
                     avatarPath: user.avatarPath,
                     disciplineGroup: user.disciplineGroup,

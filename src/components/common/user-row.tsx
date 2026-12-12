@@ -3,13 +3,12 @@ import type { ReactNode } from "react";
 import { Avatar } from "@/components/ui/avatar";
 import { focusRing } from "@/components/ui/styles";
 import { cn } from "@/lib/cn";
+import { displayName } from "@/lib/display-name";
 import type { PersonSummary } from "@/lib/dto";
 import { VerifiedStamp } from "./verified-stamp";
 
 export interface UserRowProps {
   person: PersonSummary;
-  /** Gösterilecek ad. Çağıran taraf `displayName` ile seçer (tam ad yalnız doğrulanmış görüntüleyiciye). */
-  name: string;
   reason?: string;
   action?: ReactNode;
   /**
@@ -20,7 +19,8 @@ export interface UserRowProps {
 }
 
 /** Kişi satırı: 48 px profil resmi, ad ve doğrulama mührü, bölüm ve üniversite, isteğe bağlı gerekçe ve eylem. */
-export function UserRow({ person, name, reason, action, href }: UserRowProps) {
+export function UserRow({ person, reason, action, href }: UserRowProps) {
+  const name = displayName(person);
   const identity = (
     <>
       <Avatar

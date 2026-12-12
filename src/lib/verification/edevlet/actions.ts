@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { getCurrentUser } from "@/lib/auth/guards";
+import { verificationNameFromForm } from "@/lib/verification/name-match";
 import { verifyBarcode } from "./service";
 import type { BarcodeOutcome } from "./service";
 
@@ -18,7 +19,7 @@ export async function verifyBarcodeAction(_previous: BarcodeFormState, formData:
   const user = await getCurrentUser();
   if (!user) return { status: "ERROR", message: "Oturumun süresi dolmuş. Tekrar giriş yap.", barcode };
 
-  const outcome = await verifyBarcode({ userId: user.id, barcode, tckn });
+  const outcome = await verifyBarcode({ userId: user.id, barcode, tckn, name: verificationNameFromForm(formData) });
   if (outcome.status !== "ERROR") revalidatePath("/dogrulama");
   return { ...outcome, barcode };
 }

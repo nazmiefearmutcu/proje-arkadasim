@@ -814,7 +814,7 @@ export async function searchInvitableUsersAction(
       ],
     },
     select: personSummarySelect,
-    orderBy: [{ firstName: "asc" }, { id: "asc" }],
+    orderBy: [{ preferredName: "asc" }, { username: "asc" }],
     take: 8,
   });
 

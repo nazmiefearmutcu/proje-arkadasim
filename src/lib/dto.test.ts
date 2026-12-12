@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { toProjectCardData, toPersonSummary, type ProjectCardRow } from "./dto";
+import { personSummarySelect, toProjectCardData, toPersonSummary, type ProjectCardRow } from "./dto";
 
 const owner = {
   id: "u1",
   username: "ayse",
+  preferredName: "Deniz",
   firstName: "Ayşe",
   lastName: "Kılıç",
   avatarPath: null,
@@ -85,6 +86,16 @@ describe("toProjectCardData", () => {
 });
 
 describe("toPersonSummary", () => {
+  it("keeps identity names out of public selections and responses", () => {
+    const summary = toPersonSummary(owner);
+    expect(summary.preferredName).toBe("Deniz");
+    for (const field of ["firstName", "lastName"]) {
+      expect(personSummarySelect).not.toHaveProperty(field);
+      expect(summary).not.toHaveProperty(field);
+      expect(toProjectCardData(makeRow()).owner).not.toHaveProperty(field);
+    }
+  });
+
   it("drops the verification status and adds the verified flag", () => {
     const summary = toPersonSummary(owner);
     expect(summary).not.toHaveProperty("verificationStatus");

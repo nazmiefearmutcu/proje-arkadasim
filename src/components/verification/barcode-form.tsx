@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { verifyBarcodeAction } from "@/lib/verification/edevlet/actions";
 import type { BarcodeFormState } from "@/lib/verification/edevlet/actions";
+import { BARCODE_FORM_ID, useVerificationName } from "./verification-name";
 
 /**
  * e-Devlet barkoduyla anında doğrulama (spec 2026-11-27 §4). Barkod ve T.C. kimlik no girilir; sonuç
@@ -15,6 +16,7 @@ import type { BarcodeFormState } from "@/lib/verification/edevlet/actions";
  */
 export function BarcodeForm({ disabled = false }: { disabled?: boolean }) {
   const router = useRouter();
+  const readName = useVerificationName();
   const [state, action] = useActionState<BarcodeFormState, FormData>(verifyBarcodeAction, null);
 
   useEffect(() => {
@@ -22,7 +24,15 @@ export function BarcodeForm({ disabled = false }: { disabled?: boolean }) {
   }, [state, router]);
 
   return (
-    <form action={action} className="flex flex-col gap-4" noValidate>
+    <form
+      id={BARCODE_FORM_ID}
+      action={action}
+      className="flex flex-col gap-4"
+      onSubmit={(event) => {
+        if (!readName()) event.preventDefault();
+      }}
+      noValidate
+    >
       <Field
         id="barkod"
         label="Barkod numarası"

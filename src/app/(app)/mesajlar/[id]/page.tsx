@@ -4,7 +4,7 @@ import { ConversationRail } from "@/components/messaging/conversation-rail";
 import { requireVerified } from "@/lib/auth/guards";
 import { db } from "@/lib/db";
 import { getConversationForUser, markRead } from "@/lib/messaging/service";
-import { displayName } from "@/lib/permissions";
+import { displayName } from "@/lib/display-name";
 
 export const metadata = { title: "Sohbet" };
 
@@ -24,13 +24,13 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
 
   return (
     <div data-wide className="lg:grid lg:grid-cols-[320px_minmax(0,1fr)] lg:gap-6">
-      <ConversationRail viewer={user} activeId={detail.id} />
+      <ConversationRail viewerId={user.id} activeId={detail.id} />
       <Chat
         conversationId={detail.id}
         other={{
           id: detail.other.id,
           username: detail.other.username,
-          name: displayName(detail.other, user),
+          name: displayName(detail.other),
           avatarPath: detail.other.avatarPath,
           disciplineGroup: detail.other.disciplineGroup,
         }}

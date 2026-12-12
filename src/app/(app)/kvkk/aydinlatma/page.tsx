@@ -14,9 +14,15 @@ export const metadata = { title: "Aydınlatma metni" };
 
 const DATA_ROWS: Array<[string, string, string, string]> = [
   [
-    "Ad, soyad, kullanıcı adı, e-posta, şifre özeti",
+    "Tercih edilen isim, kullanıcı adı, e-posta, şifre özeti",
     "Hesap ve hizmet",
     "m.5/2-c, sözleşmenin kurulması ve ifası",
+    "Hesap süresince",
+  ],
+  [
+    "Kimlikteki ad ve soyad",
+    "Belge doğrulaması",
+    "m.5/2-c",
     "Hesap süresince",
   ],
   [
@@ -105,6 +111,11 @@ export default function Page() {
         <p>
           Verilerin kayıt formu, belge yükleme, profil ayarları ve platformu kullanman sırasında elektronik ortamda
           toplanır. Sunucu, giriş kayıtları gibi kullanımdan doğan verileri de kaydeder.
+        </p>
+        <p>
+          Diğer üyeler ve ziyaretçiler, paylaştığın projeler dahil olmak üzere, tercih ettiğin ismi görür.
+          Tercih belirtmediysen kullanıcı adın görünür. Kimliğindeki ad ve soyadı yalnızca belge doğrulamasında
+          kullanırız. Bu bilgileri diğer kullanıcılara göstermeyiz.
         </p>
         <div className="-mx-4 overflow-x-auto px-4">
           <table className="w-full min-w-[560px] border-collapse text-left t-meta">

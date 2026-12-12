@@ -91,7 +91,7 @@ export function AvatarMenu({ user, isAdmin, logout }: AvatarMenuProps) {
           <>
             <Avatar name={user.name} seed={user.username} avatarPath={user.avatarPath} disciplineGroup={user.disciplineGroup} size={28} />
             <span className="hidden max-w-[12em] truncate text-[13px] font-[600] text-ink lg:inline">
-              {user.name.split(" ")[0]}
+              {user.name}
             </span>
           </>
         ) : (

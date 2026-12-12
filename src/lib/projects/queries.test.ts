@@ -145,8 +145,8 @@ describe("getProjectDetail", () => {
   });
 
   it("sahibe başvuru ve davet listelerini gösterir, ziyaretçiye göstermez", async () => {
-    const owner = await createUser();
-    const applicant = await createUser({ firstName: "Can", lastName: "Demir" });
+    const owner = await createUser({ preferredName: "Ada" });
+    const applicant = await createUser({ preferredName: "Kuzey", firstName: "Can", lastName: "Demir" });
     const project = await makeProject({ ownerId: owner.id, title: "Başvuru alan proje" });
     const role = project.roles[0];
     await db.joinRequest.create({
@@ -161,10 +161,16 @@ describe("getProjectDetail", () => {
     const asOwner = await getProjectDetail(project.id, owner);
     expect(asOwner?.viewer.isOwner).toBe(true);
     expect(asOwner?.ownerView?.requests).toHaveLength(1);
-    expect(asOwner?.ownerView?.requests[0]?.person.firstName).toBe("Can");
+    const person = asOwner?.ownerView?.requests[0]?.person;
+    expect(person?.preferredName).toBe("Kuzey");
+    expect(person).not.toHaveProperty("firstName");
+    expect(person).not.toHaveProperty("lastName");
 
     const asGuest = await getProjectDetail(project.id, null);
     expect(asGuest?.viewer.isOwner).toBe(false);
+    expect(asGuest?.owner.preferredName).toBe("Ada");
+    expect(asGuest?.owner).not.toHaveProperty("firstName");
+    expect(asGuest?.owner).not.toHaveProperty("lastName");
     expect(asGuest?.ownerView).toBeNull();
   });
 

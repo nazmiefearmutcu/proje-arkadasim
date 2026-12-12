@@ -7,6 +7,7 @@ import { LEGAL_VERSION, MASKED_TEXT_RETENTION_DAYS } from "../src/config/legal";
 import { seedProblem, seedWipeProblem } from "../src/lib/seed-guard";
 import { toListJson } from "../src/lib/json-fields";
 import { toSearchText } from "../src/lib/tr";
+import { profileSearchText } from "../src/lib/profile-search";
 
 // Tohum (seed) verisi, yalnız geliştirme içindir. Önce TÜM tabloları siler, sonra tek bir transaction
 // içinde demo verisiyle yeniden doldurur. Boş veritabanında (`prisma migrate dev` ile yeni oluşturulan ya
@@ -54,6 +55,7 @@ function randomInt(min: number, max: number): number {
 
 interface PersonSeed {
   username: string;
+  preferredName: string;
   firstName: string;
   lastName: string;
   university: string;
@@ -75,6 +77,7 @@ interface PersonSeed {
 const PEOPLE: PersonSeed[] = [
   {
     username: "ayse.kaya",
+    preferredName: "Nur",
     firstName: "Ayşe Nur",
     lastName: "Kaya",
     university: "ODTÜ",
@@ -94,6 +97,7 @@ const PEOPLE: PersonSeed[] = [
   },
   {
     username: "mert.demir",
+    preferredName: "Mert",
     firstName: "Mert",
     lastName: "Demir",
     university: "İTÜ",
@@ -113,6 +117,7 @@ const PEOPLE: PersonSeed[] = [
   },
   {
     username: "zeynep.arslan",
+    preferredName: "Zey",
     firstName: "Zeynep",
     lastName: "Arslan",
     university: "Boğaziçi Üniversitesi",
@@ -132,6 +137,7 @@ const PEOPLE: PersonSeed[] = [
   },
   {
     username: "emre.ozturk",
+    preferredName: "Emre",
     firstName: "Emre",
     lastName: "Öztürk",
     university: "Hacettepe Üniversitesi",
@@ -151,6 +157,7 @@ const PEOPLE: PersonSeed[] = [
   },
   {
     username: DEMO_USERNAME,
+    preferredName: "Elif",
     firstName: "Elif",
     lastName: "Yılmaz",
     university: "Ege Üniversitesi",
@@ -170,6 +177,7 @@ const PEOPLE: PersonSeed[] = [
   },
   {
     username: "burak.sahin",
+    preferredName: "Burak",
     firstName: "Burak",
     lastName: "Şahin",
     university: "Dokuz Eylül Üniversitesi",
@@ -189,6 +197,7 @@ const PEOPLE: PersonSeed[] = [
   },
   {
     username: "deniz.aksoy",
+    preferredName: "Deniz",
     firstName: "Deniz",
     lastName: "Aksoy",
     university: "Bilkent Üniversitesi",
@@ -208,6 +217,7 @@ const PEOPLE: PersonSeed[] = [
   },
   {
     username: "selin.koc",
+    preferredName: "Selin",
     firstName: "Selin",
     lastName: "Koç",
     university: "Yıldız Teknik Üniversitesi",
@@ -227,6 +237,7 @@ const PEOPLE: PersonSeed[] = [
   },
   {
     username: "can.yildirim",
+    preferredName: "Can",
     firstName: "Can",
     lastName: "Yıldırım",
     university: "Ankara Üniversitesi",
@@ -246,6 +257,7 @@ const PEOPLE: PersonSeed[] = [
   },
   {
     username: "ece.polat",
+    preferredName: "Ece",
     firstName: "Ece",
     lastName: "Polat",
     university: "Marmara Üniversitesi",
@@ -265,6 +277,7 @@ const PEOPLE: PersonSeed[] = [
   },
   {
     username: "kerem.aydin",
+    preferredName: "Kerem",
     firstName: "Kerem",
     lastName: "Aydın",
     university: "Erciyes Üniversitesi",
@@ -284,6 +297,7 @@ const PEOPLE: PersonSeed[] = [
   },
   {
     username: "irem.gunes",
+    preferredName: "İrem",
     firstName: "İrem",
     lastName: "Güneş",
     university: "Karadeniz Teknik Üniversitesi",
@@ -303,6 +317,7 @@ const PEOPLE: PersonSeed[] = [
   },
   {
     username: "baris.tekin",
+    preferredName: "Barış",
     firstName: "Barış",
     lastName: "Tekin",
     university: "Anadolu Üniversitesi",
@@ -322,6 +337,7 @@ const PEOPLE: PersonSeed[] = [
   },
   {
     username: "ozge.karaca",
+    preferredName: "Özge",
     firstName: "Özge",
     lastName: "Karaca",
     university: "Gazi Üniversitesi",
@@ -341,6 +357,7 @@ const PEOPLE: PersonSeed[] = [
   },
   {
     username: "tolga.erdogan",
+    preferredName: "Tolga",
     firstName: "Tolga",
     lastName: "Erdoğan",
     university: "Çukurova Üniversitesi",
@@ -360,6 +377,7 @@ const PEOPLE: PersonSeed[] = [
   },
   {
     username: "nazli.bozkurt",
+    preferredName: "Naz",
     firstName: "Nazlı",
     lastName: "Bozkurt",
     university: "Atatürk Üniversitesi",
@@ -900,8 +918,9 @@ async function populate(
     data: {
       email: adminEmail,
       passwordHash: hashes.admin,
-      firstName: "ProBuddy",
-      lastName: "Editör",
+      firstName: "",
+      lastName: "",
+      preferredName: "ProBuddy Editör",
       username: ADMIN_USERNAME,
       role: "ADMIN",
       verificationStatus: "UNVERIFIED",
@@ -930,6 +949,7 @@ async function populate(
       data: {
         email: `${person.username}@${DEMO_DOMAIN}`,
         passwordHash: hashes.user,
+        preferredName: person.preferredName,
         firstName: person.firstName,
         lastName: person.lastName,
         username: person.username,
@@ -948,17 +968,7 @@ async function populate(
         classYear: person.classYear,
         graduationYear: person.graduationYear,
         verifiedAt: now,
-        searchText: toSearchText(
-          person.firstName,
-          person.lastName,
-          person.username,
-          person.university,
-          person.faculty,
-          person.department,
-          person.city,
-          person.skills,
-          person.interests,
-        ),
+        searchText: profileSearchText({ ...person, skillsJson, interestsJson }),
       },
       select: { id: true },
     });
@@ -1007,11 +1017,12 @@ async function populate(
     data: {
       email: `yeni.kullanici@${DEMO_DOMAIN}`,
       passwordHash: hashes.user,
-      firstName: "Kaan",
-      lastName: "Eren",
+      firstName: "",
+      lastName: "",
+      preferredName: "Kaan",
       username: "yeni.kullanici",
       verificationStatus: "UNVERIFIED",
-      searchText: toSearchText("Kaan", "Eren", "yeni.kullanici"),
+      searchText: toSearchText("Kaan", "yeni.kullanici"),
     },
     select: { id: true },
   });
@@ -1030,11 +1041,12 @@ async function populate(
     data: {
       email: `oguz.tuna@${DEMO_DOMAIN}`,
       passwordHash: hashes.user,
+      preferredName: "Oğuz",
       firstName: "Oğuz",
       lastName: "Tuna",
       username: "oguz.tuna",
       verificationStatus: "MANUAL_REVIEW",
-      searchText: toSearchText("Oğuz", "Tuna", "oguz.tuna"),
+      searchText: toSearchText("Oğuz", "oguz.tuna"),
     },
     select: { id: true },
   });

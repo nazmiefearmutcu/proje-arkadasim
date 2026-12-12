@@ -10,7 +10,7 @@ import { Chip } from "@/components/ui/chip";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Section } from "@/components/ui/section";
 import { requireVerified } from "@/lib/auth/guards";
-import { displayName } from "@/lib/permissions";
+import { displayName } from "@/lib/display-name";
 import { loadProfile } from "@/lib/social/profile";
 
 export const metadata = { title: "Profil" };
@@ -32,7 +32,7 @@ export default async function Page({ params }: { params: Promise<{ username: str
   }
 
   const { person, isSelf, follow, counts, ownedProjects, memberProjects, openProjectsForInvite } = lookup;
-  const name = displayName(person, viewer);
+  const name = displayName(person);
   const isVerified = person.verificationStatus === "VERIFIED";
 
   const yearLine =
@@ -134,7 +134,7 @@ export default async function Page({ params }: { params: Promise<{ username: str
         {ownedProjects.length > 0 ? (
           <div className="flex flex-col gap-4">
             {ownedProjects.map((project) => (
-              <ProjectCard key={project.id} project={project} viewer={viewer} />
+              <ProjectCard key={project.id} project={project} />
             ))}
           </div>
         ) : isSelf ? (
@@ -156,7 +156,7 @@ export default async function Page({ params }: { params: Promise<{ username: str
         {memberProjects.length > 0 ? (
           <div className="flex flex-col gap-4">
             {memberProjects.map((project) => (
-              <ProjectCard key={project.id} project={project} viewer={viewer} />
+              <ProjectCard key={project.id} project={project} />
             ))}
           </div>
         ) : (

@@ -3,8 +3,6 @@ import { db } from "@/lib/db";
 import { createUser, resetDb } from "../../tests/helpers/db";
 import {
   canMessageDirectly,
-  displayName,
-  fullName,
   isBlockedEitherWay,
 } from "./permissions";
 
@@ -22,37 +20,6 @@ async function createProject(ownerId: string, title = "Akıllı sera") {
     },
   });
 }
-
-describe("displayName ve fullName", () => {
-  const person = { firstName: "Ayşe Nur", lastName: "Kılıç Öztürk" };
-  const verified = { verificationStatus: "VERIFIED" };
-
-  it("doğrulanmış görüntüleyene tam ad gösterilir", () => {
-    expect(displayName(person, verified)).toBe("Ayşe Nur Kılıç Öztürk");
-  });
-
-  it("doğrulanmamış görüntüleyene soyadın baş harfleri gösterilir", () => {
-    expect(displayName(person, { verificationStatus: "UNVERIFIED" })).toBe("Ayşe Nur K. Ö.");
-  });
-
-  it("misafire (viewer null) soyadın baş harfleri gösterilir", () => {
-    expect(displayName(person, null)).toBe("Ayşe Nur K. Ö.");
-  });
-
-  it("baş harf büyütmesi Türkçe kurala göre yapılır (i → İ)", () => {
-    expect(displayName({ firstName: "Ali", lastName: "ilhan" }, null)).toBe("Ali İ.");
-  });
-
-  it("yönetici tam adı görür", () => {
-    expect(displayName(person, { verificationStatus: "UNVERIFIED", role: "ADMIN" })).toBe(
-      "Ayşe Nur Kılıç Öztürk",
-    );
-  });
-
-  it("fullName ad ve soyadı birleştirir", () => {
-    expect(fullName({ firstName: "Mehmet", lastName: "Öz" })).toBe("Mehmet Öz");
-  });
-});
 
 describe("mesajlaşma izni", () => {
   beforeEach(async () => {

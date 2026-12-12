@@ -5,7 +5,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { requireVerified } from "@/lib/auth/guards";
 import { toPersonSummary, personSummarySelect } from "@/lib/dto";
 import { db } from "@/lib/db";
-import { canMessageDirectly, displayName, isBlockedEitherWay } from "@/lib/permissions";
+import { canMessageDirectly, isBlockedEitherWay } from "@/lib/permissions";
 import { findConversation } from "@/lib/messaging/service";
 
 export const metadata = { title: "Yeni mesaj" };
@@ -34,7 +34,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ k
   return (
     <>
       <PageHeader title="Yeni mesaj" />
-      <UserRow person={person} name={displayName(recipient, user)} />
+      <UserRow person={person} />
 
       {blocked ? (
         <p className="t-body t-prose pt-4 text-ink-2">Bu kişiye mesaj gönderemezsin.</p>

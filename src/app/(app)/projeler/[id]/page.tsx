@@ -15,7 +15,7 @@ import { ProjectGallery } from "@/components/projects/project-gallery";
 import { ProjectActions, type ProjectViewerState } from "@/components/projects/project-actions";
 import { getCurrentUser } from "@/lib/auth/guards";
 import { cn } from "@/lib/cn";
-import { displayName } from "@/lib/permissions";
+import { displayName } from "@/lib/display-name";
 import { getProjectDetail } from "@/lib/projects/queries";
 import { relativeTimeTr } from "@/lib/time";
 
@@ -47,7 +47,7 @@ export default async function Page({
 
   const isNew = query.yeni === "1";
   const canSeeProfiles = viewer !== null && (viewer.verificationStatus === "VERIFIED" || viewer.role === "ADMIN");
-  const ownerName = displayName(project.owner, viewer);
+  const ownerName = displayName(project.owner);
 
   const { isOwner, isMember, pendingRequest, pendingInviteId } = project.viewer;
   let viewerState: ProjectViewerState = "open";
@@ -185,11 +185,10 @@ export default async function Page({
           </h2>
           <ul className="flex flex-col divide-y divide-line">
             {project.members.map((member) => {
-              // Misafir ve doğrulanmamış görüntüleyici: "Ad S.", bölüm yok, profil bağlantısı yok (karar R2).
+              // Misafirler ve doğrulanmamış kişiler bölümü ve profil bağlantısını göremez.
               const row = (
                 <UserRow
                   person={canSeeProfiles ? member.person : { ...member.person, department: null }}
-                  name={displayName(member.person, viewer)}
                   reason={member.isOwner ? "Proje sahibi" : (member.roleTitle ?? "Ekip üyesi")}
                 />
               );
@@ -219,13 +218,11 @@ export default async function Page({
             roleTitle: request.roleTitle,
             message: request.message,
             person: request.person,
-            name: displayName(request.person, viewer),
           }))}
           invites={project.ownerView.invites.map((invite) => ({
             id: invite.id,
             roleTitle: invite.roleTitle,
             person: invite.person,
-            name: displayName(invite.person, viewer),
           }))}
           members={project.members
             .filter((member) => !member.isOwner)
@@ -233,7 +230,6 @@ export default async function Page({
               userId: member.userId,
               roleTitle: member.roleTitle,
               person: member.person,
-              name: displayName(member.person, viewer),
             }))}
         />
         </div>

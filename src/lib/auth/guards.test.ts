@@ -31,8 +31,7 @@ function makeUser(overrides: Partial<CurrentUser> = {}): CurrentUser {
   return {
     id: "kullanici-1",
     email: "kisi@ornek.test",
-    firstName: "Ayşe",
-    lastName: "Nur",
+    preferredName: "Deniz",
     username: "ayse.nur",
     avatarPath: null,
     role: "USER",

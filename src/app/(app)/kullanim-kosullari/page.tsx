@@ -18,8 +18,8 @@ export default function Page() {
 
       <LegalSection title="Hesabın">
         <p>
-          Hesabında kendi adını ve gerçek bilgilerini kullanırsın. Başkasının kimliğini ya da belgesini kullanmak
-          yasaktır.
+          Profilinde tercih ettiğin ismi kullanabilirsin. Belge doğrulamasında kimliğindeki ad ve soyadı
+          girmen gerekir. Başkasının kimliğini ya da belgesini kullanmak yasaktır.
         </p>
       </LegalSection>
 

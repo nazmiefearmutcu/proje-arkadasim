@@ -80,10 +80,12 @@ describe("ayarlar Server Action'ları", () => {
   });
 
   describe("updateProfileAction", () => {
-    it("doğrulanmış kullanıcıda disiplin grubunu ve arama metnini yeniler; ad ve üniversiteyi değiştirmez", async () => {
+    it("tercih edilen ismi ve aramayı güncellerken doğrulamayı, kimlik adını ve üniversiteyi korur", async () => {
       const user = await createUser({
         firstName: "Ayşe",
         lastName: "Nur",
+        preferredName: "Gece",
+        username: "ada42",
         university: "Test Üniversitesi",
         department: "Bilgisayar Mühendisliği",
         disciplineGroup: "yazilim",
@@ -98,6 +100,7 @@ describe("ayarlar Server Action'ları", () => {
           skills: JSON.stringify(["React", "SQL"]),
           interests: JSON.stringify(["robotik"]),
           lookingForProject: "on",
+          preferredName: "  Gün   Işığı  ",
           firstName: "Hacker",
           lastName: "Değişti",
           username: "baska",
@@ -113,6 +116,9 @@ describe("ayarlar Server Action'ları", () => {
       const row = await db.user.findUniqueOrThrow({ where: { id: user.id } });
       expect(row.firstName).toBe("Ayşe");
       expect(row.lastName).toBe("Nur");
+      expect(row.preferredName).toBe("Gün Işığı");
+      expect(row.verificationStatus).toBe("VERIFIED");
+      expect(row.verifiedAt).toEqual(user.verifiedAt);
       expect(row.username).toBe(user.username);
       expect(row.university).toBe("Test Üniversitesi");
       expect(row.department).toBe("Makine Mühendisliği");
@@ -129,8 +135,42 @@ describe("ayarlar Server Action'ları", () => {
       expect(row.searchText).toContain("robotik");
       expect(row.searchText).toContain("ankara");
       expect(row.searchText).toContain("makine");
-      expect(row.searchText).toContain("ayse");
+      expect(row.searchText).toContain("gun isigi");
+      expect(row.searchText).toContain("ada42");
+      expect(row.searchText).not.toContain("ayse");
+      expect(row.searchText).not.toContain("nur");
+      expect(row.searchText).not.toContain("gece");
       expect(row.searchText).not.toContain("hacker");
+    });
+
+    it("isim seçmemiş kullanıcı kimlik adını aramaya açmadan profilini kaydedebilir", async () => {
+      const user = await createUser({ firstName: "Gizem", lastName: "Kaya", preferredName: null, username: "ada42" });
+      await signIn(user.id);
+      expect(await updateProfileAction(null, form({ bio: "Yeni", preferredName: "" }))).toEqual({ ok: true });
+      const row = await db.user.findUniqueOrThrow({ where: { id: user.id } });
+      expect(row.preferredName).toBeNull();
+      expect(row.bio).toBe("Yeni");
+      expect(row.searchText).toContain("ada42");
+      expect(row.searchText).not.toMatch(/gizem|kaya/);
+    });
+
+    it("doğrulanmamış hesap ismini değiştirebilir, alanı göndermemek ismi silmez", async () => {
+      const user = await createUser({ verificationStatus: "UNVERIFIED", preferredName: null });
+      await signIn(user.id);
+      expect(await updateProfileAction(null, form({ preferredName: "Mavi" }))).toEqual({ ok: true });
+      expect(await updateProfileAction(null, form({ bio: "Yeni" }))).toEqual({ ok: true });
+      const row = await db.user.findUniqueOrThrow({ where: { id: user.id } });
+      expect(row.preferredName).toBe("Mavi");
+      expect(row.searchText).toContain("mavi");
+      expect(row.verificationStatus).toBe("UNVERIFIED");
+    });
+
+    it("geçersiz tercih edilen isim kaydedilmez", async () => {
+      const user = await createUser({ preferredName: "Ada" });
+      await signIn(user.id);
+      const result = await updateProfileAction(null, form({ preferredName: "\u200b" }));
+      expect(result).toMatchObject({ ok: false, fieldErrors: { preferredName: expect.any(String) } });
+      expect((await db.user.findUniqueOrThrow({ where: { id: user.id } })).preferredName).toBe("Ada");
     });
 
     it("fazla beceriyi reddeder ve hiçbir alanı değiştirmez", async () => {

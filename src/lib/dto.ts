@@ -1,12 +1,11 @@
 import type { Prisma } from "@prisma/client";
 import { projectImagesSelect, toProjectImageView, type ProjectImageView } from "@/lib/project-images/view";
 
-/** Herkese açık kişi özeti. Ad, görüntüleyiciye göre `displayName` ile gösterilir. */
+/** Herkese açık kişi özeti. Kimlik adı sorguya ve istemciye gönderilen verilere girmez. */
 export type PersonSummary = {
   id: string;
   username: string;
-  firstName: string;
-  lastName: string;
+  preferredName: string | null;
   avatarPath: string | null;
   university: string | null;
   department: string | null;
@@ -18,8 +17,7 @@ export type PersonSummary = {
 export const personSummarySelect = {
   id: true,
   username: true,
-  firstName: true,
-  lastName: true,
+  preferredName: true,
   avatarPath: true,
   university: true,
   department: true,
@@ -31,8 +29,7 @@ export const personSummarySelect = {
 export type PersonRow = {
   id: string;
   username: string;
-  firstName: string;
-  lastName: string;
+  preferredName: string | null;
   avatarPath: string | null;
   university: string | null;
   department: string | null;
@@ -45,8 +42,7 @@ export function toPersonSummary(row: PersonRow): PersonSummary {
   return {
     id: row.id,
     username: row.username,
-    firstName: row.firstName,
-    lastName: row.lastName,
+    preferredName: row.preferredName,
     avatarPath: row.avatarPath,
     university: row.university,
     department: row.department,

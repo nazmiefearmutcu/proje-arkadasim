@@ -3,6 +3,7 @@ import { VerifiedStamp } from "@/components/common/verified-stamp";
 import { ConsentPanel } from "@/components/verification/consent-panel";
 import { BarcodeForm } from "@/components/verification/barcode-form";
 import { Uploader } from "@/components/verification/uploader";
+import { VerificationNameFields } from "@/components/verification/verification-name";
 import { ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
@@ -58,7 +59,7 @@ export default async function Page({
         {hosgeldin === "1" && showUploader ? (
           <Card className="bg-pen-soft p-4">
             <p className="t-body text-ink">
-              Hesabın oluşturuldu. Son adım: öğrenci veya mezun belgeni yükle.
+              Hesabın oluşturuldu. Son adımda öğrenci veya mezun belgeni doğrula.
             </p>
           </Card>
         ) : null}
@@ -137,7 +138,7 @@ export default async function Page({
             </p>
             {/* Deneme hakkı bittiyse yükleyici yerine sınır kartı görünür; bağlantı gösterilmez. */}
             {remaining > 0 ? (
-              <ButtonLink href="#belge-yukle" variant="secondary" className="self-start">
+              <ButtonLink href="#kimlik-adi" variant="secondary" className="self-start">
                 Tekrar dene
               </ButtonLink>
             ) : null}
@@ -153,47 +154,49 @@ export default async function Page({
           </Card>
         ) : null}
 
-        {showUploader && barcodeMode ? (
-          <Card className="flex flex-col gap-4 p-4 sm:p-5">
-            <div className="flex flex-col gap-1.5">
-              <h2 className="t-card text-ink">e-Devlet barkoduyla anında doğrula</h2>
-              <p className="t-body t-prose text-ink-2">
-                e-Devlet&apos;ten aldığın YÖK öğrenci belgesinin ya da mezun belgesinin barkod numarasını gir.
-                Belgeyi e-Devlet&apos;in belge doğrulama hizmetine sorarız; sonuç birkaç saniyede gelir.
-              </p>
-            </div>
-            <BarcodeForm disabled={remaining === 0} />
-            <p className="t-meta t-prose text-ink-3">
-              Barkod ve T.C. kimlik numaran yalnız belgenin doğrulanması için e-Devlet Kapısı&apos;na iletilir
-              ve saklanmaz. Bugün {remaining} deneme hakkın kaldı.{" "}
-              <Link href="/kvkk/aydinlatma" className="text-pen underline underline-offset-2">
-                Aydınlatma metni
-              </Link>
-            </p>
-          </Card>
-        ) : null}
-
         {showUploader ? (
-          <details id="belge-yukle" className="group rounded-card border border-line bg-surface" open={!barcodeMode}>
-            <summary className="flex min-h-12 cursor-pointer items-center px-4 t-label text-ink">
-              {barcodeMode ? "Barkodlu belgen yok mu? Belgeni yükle, editörümüz incelesin" : "Belgeni yükle"}
-            </summary>
-            <div className="flex flex-col gap-4 border-t border-line p-4">
-              <p className="t-body t-prose text-ink-2">
-                Öğrenci belgeni ya da mezun belgeni PDF veya fotoğraf olarak yükle. Editörümüz inceler; sonucu en
-                geç 24 saat içinde bildiririz.
-              </p>
-              <p className="t-meta t-prose text-ink-3">
-                Belgen sunucumuzda yalnızca incelenirken bellekte tutulur. İncelenmesi gereken belgelerde yalnızca
-                kişisel verileri çıkarılmış metin en fazla {MASKED_TEXT_RETENTION_DAYS} gün saklanır.
-              </p>
+          <VerificationNameFields barcodeMode={barcodeMode} disabled={remaining === 0}>
+            {barcodeMode ? (
+              <Card className="flex flex-col gap-4 p-4 sm:p-5">
+                <div className="flex flex-col gap-1.5">
+                  <h2 className="t-card text-ink">e-Devlet barkoduyla anında doğrula</h2>
+                  <p className="t-body t-prose text-ink-2">
+                    e-Devlet&apos;ten aldığın YÖK öğrenci belgesinin ya da mezun belgesinin barkod numarasını gir.
+                    Belgeyi e-Devlet&apos;in belge doğrulama hizmetine sorarız; sonuç birkaç saniyede gelir.
+                  </p>
+                </div>
+                <BarcodeForm disabled={remaining === 0} />
+                <p className="t-meta t-prose text-ink-3">
+                  Barkod ve T.C. kimlik numaran yalnız belgenin doğrulanması için e-Devlet Kapısı&apos;na iletilir
+                  ve saklanmaz. Bugün {remaining} deneme hakkın kaldı.{" "}
+                  <Link href="/kvkk/aydinlatma" className="text-pen underline underline-offset-2">
+                    Aydınlatma metni
+                  </Link>
+                </p>
+              </Card>
+            ) : null}
 
-              {/* Rıza kararı yüklemeden önce verilir; yükleyicinin adım listesi bu karara göre değişir. */}
-              {showConsent ? <ConsentPanel /> : null}
+            <details id="belge-yukle" className="group rounded-card border border-line bg-surface" open={!barcodeMode}>
+              <summary className="flex min-h-12 cursor-pointer items-center px-4 t-label text-ink">
+                {barcodeMode ? "Barkodlu belgen yok mu? Belgeni yükle, editörümüz incelesin" : "Belgeni yükle"}
+              </summary>
+              <div className="flex flex-col gap-4 border-t border-line p-4">
+                <p className="t-body t-prose text-ink-2">
+                  Öğrenci belgeni ya da mezun belgeni PDF veya fotoğraf olarak yükle. Editörümüz inceler; sonucu en
+                  geç 24 saat içinde bildiririz.
+                </p>
+                <p className="t-meta t-prose text-ink-3">
+                  Belgen sunucumuzda yalnızca incelenirken bellekte tutulur. İncelenmesi gereken belgelerde yalnızca
+                  kişisel verileri çıkarılmış metin en fazla {MASKED_TEXT_RETENTION_DAYS} gün saklanır.
+                </p>
 
-              <Uploader aiConsent={aiMode && aiConsent} remaining={remaining} />
-            </div>
-          </details>
+                {/* Rıza kararı yüklemeden önce verilir; yükleyicinin adım listesi bu karara göre değişir. */}
+                {showConsent ? <ConsentPanel /> : null}
+
+                <Uploader aiConsent={aiMode && aiConsent} remaining={remaining} />
+              </div>
+            </details>
+          </VerificationNameFields>
         ) : null}
 
         {aiMode && showUploader && aiConsent ? (
