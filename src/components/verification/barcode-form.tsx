@@ -14,7 +14,16 @@ import { BARCODE_FORM_ID, useVerificationName } from "./verification-name";
  * e-Devlet barkoduyla anında doğrulama (spec 2026-11-27 §4). Barkod ve T.C. kimlik no girilir; sonuç
  * aynı istekte döner. Onay ya da editör incelemesi sonucunda sayfa yenilenir ve durum kartı güncellenir.
  */
-export function BarcodeForm({ disabled = false }: { disabled?: boolean }) {
+export function BarcodeForm({
+  disabled = false,
+  initialBarcode = "",
+  initialTckn = "",
+}: {
+  disabled?: boolean;
+  /** Belgeden okunan değerler (kullanıcı yalnız kontrol eder). Değişince bileşen `key` ile yeniden kurulur. */
+  initialBarcode?: string;
+  initialTckn?: string;
+}) {
   const router = useRouter();
   const readName = useVerificationName();
   const [state, action] = useActionState<BarcodeFormState, FormData>(verifyBarcodeAction, null);
@@ -41,7 +50,7 @@ export function BarcodeForm({ disabled = false }: { disabled?: boolean }) {
       >
         <Input
           name="barkod"
-          defaultValue={state?.barcode ?? ""}
+          defaultValue={state?.barcode ?? initialBarcode}
           autoComplete="off"
           autoCapitalize="characters"
           spellCheck={false}
@@ -60,6 +69,7 @@ export function BarcodeForm({ disabled = false }: { disabled?: boolean }) {
       >
         <Input
           name="tckn"
+          defaultValue={initialTckn}
           inputMode="numeric"
           autoComplete="off"
           pattern="[0-9]{11}"

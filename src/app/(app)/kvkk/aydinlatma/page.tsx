@@ -157,9 +157,10 @@ export default function Page() {
           iletişim bilgileri gibi alanları metinden çıkarır; adın ve soyadın [AD] ve [SOYAD] ile değişir.
         </p>
         <p>
-          e-Devlet barkoduyla doğrulamada girdiğin barkod numarası ve T.C. kimlik numaran, yalnızca belgenin
-          gerçekliğini sorgulamak için e-Devlet Kapısı&apos;nın herkese açık Barkodlu Belge Doğrulama hizmetine
-          (yurt içi, kamu) iletilir. T.C. kimlik numaran hiçbir yere kaydedilmez. e-Devlet&apos;ten dönen belge
+          e-Devlet belgesiyle doğrulamada barkod numarası ve T.C. kimlik numaran yüklediğin belgeden okunur (ya da
+          sen girersin) ve yalnızca belgenin gerçekliğini sorgulamak için e-Devlet Kapısı&apos;nın herkese açık
+          Barkodlu Belge Doğrulama hizmetine (yurt içi, kamu) iletilir. Yüklediğin belge yalnızca bu bilgiler
+          okunurken bellekte tutulur. T.C. kimlik numaran hiçbir yere kaydedilmez. e-Devlet&apos;ten dönen belge
           bilgilerinden yalnızca eğitim bilgilerin (üniversite, fakülte, bölüm, durum, sınıf veya mezuniyet yılı)
           profiline yazılır; belgenin kendisi saklanmaz.
         </p>

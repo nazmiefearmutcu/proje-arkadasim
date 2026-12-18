@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { connection } from "next/server";
 import { Inter, JetBrains_Mono, Plus_Jakarta_Sans } from "next/font/google";
+import { AppInstallPrompt } from "@/components/mobile/app-install-prompt";
 import { publicSiteUrl } from "@/lib/site-url";
 import "./globals.css";
 
@@ -73,6 +74,7 @@ export default async function RootLayout({
     <html lang="tr" className={`${inter.variable} ${jakarta.variable} ${jetbrains.variable}`}>
       <body className="bg-paper text-ink antialiased">
         {children}
+        <AppInstallPrompt />
       </body>
     </html>
   );

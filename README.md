@@ -157,7 +157,23 @@ Yükleme `POST /api/verification` üzerinden tek bir istekte tamamlanır; belge 
 - `openai`: üretim varsayılanıdır (`gpt-5.6-luna`). `OPENAI_API_KEY` gerekir.
 - `deepseek`: isteğe bağlı. `DEEPSEEK_API_KEY` gerekir; alıcı ülke Çin olduğu için rıza metni ve aydınlatma metni güncellenmelidir.
 
-**Bilinen sınır:** Yapay zeka incelemesi belgenin tutarlılığını ve makulluğunu denetler; kriptografik gerçekliğini kanıtlayamaz. Riskleri azaltan önlemler: PDF meta sinyalleri, aynı belgenin tekrar kullanımının engellenmesi, ad eşleşmesi, tarih güncelliği, deneme sınırı, şikayet ve yönetici geri alma. Altın standart olan e-Devlet ya da YÖK entegrasyonu kapsam dışıdır; e-Devlet barkod sorgusunun otomasyonu yapılmaz.
+**Bilinen sınır:** Yapay zeka incelemesi belgenin tutarlılığını ve makulluğunu denetler; kriptografik gerçekliğini kanıtlayamaz. Riskleri azaltan önlemler: PDF meta sinyalleri, aynı belgenin tekrar kullanımının engellenmesi, ad eşleşmesi, tarih güncelliği, deneme sınırı, şikayet ve yönetici geri alma. Gerçekliği kesin kanıtlayan yol e-Devlet belgesiyle doğrulamadır (aşağıda).
+
+### e-Devlet belgesiyle anında doğrulama
+
+Doğrulama sayfası önce e-Devlet'in belge alma sayfalarına doğrudan bağlantı verir (YÖK öğrenci belgesi:
+`turkiye.gov.tr/yok-ogrenci-belgesi-sorgulama`, mezun belgesi: `turkiye.gov.tr/yuksekogretim-mezun-belgesi-sorgulama`).
+Kullanıcı indirdiği PDF'i yükler (`POST /api/verification/edevlet`); **barkod ve T.C. kimlik no belgeden okunur**,
+kullanıcı yazmaz (`src/lib/verification/edevlet/identifiers.ts`):
+
+- PDF'in metin katmanından barkod ("Barkod" etiketi, YÖK öneki ve barkod biçimiyle puanlanır; belirsizse tahmin
+  edilmez) ve kontrol haneleri tutan T.C. kimlik no ("Kimlik" etiketine yakın olan) okunur; ikisi de bulunduysa belge
+  hemen e-Devlet'in Barkodlu Belge Doğrulama hizmetine sorulur ve sonuç aynı istekte döner.
+- Fotoğraftan (OCR) okunan değerler hata payı yüzünden sorgulanmadan önce forma doldurulup kullanıcıya onaylatılır:
+  yanlış okunmuş bir barkodla sorgu, günlük deneme hakkını yakardı.
+- Okunamayan değer için form açılır (okunan kısım dolu gelir); belgesi elinde olmayan barkodu elle de girebilir.
+- Belge yalnız okunurken bellekte tutulur; T.C. kimlik no hiçbir yere yazılmaz, barkod yalnız HMAC özeti olarak
+  saklanır. Kullanıcı başına saatte 10 belge okunur (PDF ayrıştırma ve OCR işlemciyi yorar).
 
 ## KVKK: uygulanan tedbirler
 
@@ -275,6 +291,34 @@ docs/               tasarım dokümanı (spec), tasarım sistemi, geliştirme pl
 ## Yayınlama
 
 Oracle Cloud Always Free üzerinde Docker + otomatik HTTPS ile tek komutluk kurulum: [deploy/ORACLE.md](deploy/ORACLE.md).
+
+## Android uygulaması
+
+`android/` klasöründeki Kotlin uygulaması (paket `tr.com.projearkadasim`, Android 7.0+) sitenin tamamını bir
+WebView içinde açar ve üstüne yerel özellikler ekler; site güncellenince uygulama da kendiliğinden güncel olur:
+
+- Açılış ekranı, kenardan kenara çizim, aşağı çekip yenileme, geri tuşu, çevrimdışı "tekrar dene" ekranı.
+- Belge ve görsel yüklemede telefonun kamerası ya da dosyaları (kamera izni istenmez).
+- İndirmeler (KVKK veri dökümü oturum çereziyle) ve WebView'un desteklemediği işler için köprü
+  (`window.ProBuddyAndroid`: kurtarma kodlarını İndirilenler'e kaydetme, panoya kopyalama; `src/lib/mobile-bridge.ts`).
+- Arka planda 15 dakikada bir `/api/me/counters` sorulur; yeni mesaj, istek, davet ya da bildirimde telefon bildirimi.
+- ProBuddy bağlantıları uygulamada açılır (App Links; alan adı `public/.well-known/assetlinks.json` ile doğrulanır).
+  Başka sitelere, e-Devlet'e, e-postaya ve doğrulama uygulamasına giden bağlantılar sistemde açılır.
+- Kullanıcı ajanına `ProBuddyAndroid/<sürüm>` eklenir; site bununla uygulamada olduğunu anlar.
+
+**Mobil sitede indirme balonu:** Android telefondan gelen ziyaretçiye alttan "Uygulamada aç" balonu çıkar
+(`src/components/mobile/app-install-prompt.tsx`): uygulama yüklüyse aynı sayfa uygulamada açılır, değilse
+`/uygulama` indirme sayfasına gidilir. "Mobil siteden devam et" 3 gün gizler. Uygulamanın içinde, masaüstünde ve
+iPhone'da görünmez. `/indir/android` son sürümün APK'sına yönlendirir (`ANDROID_APK_URL` ile değiştirilebilir).
+
+**Derleme ve yayın:** `android/` değişince GitHub Actions (`.github/workflows/android.yml`) birim testlerini çalıştırır,
+APK'yı derleyip imzalar, imzanın `assetlinks.json`'daki anahtarla aynı olduğunu denetler, Android 14 emülatöründe
+açıp ekran görüntüsü alır ve geçerse `android-v1.0.<n>` adıyla GitHub sürümü yayınlar. Yerelde: JDK 17 ve Android
+SDK ile `cd android && ./gradlew assembleDebug` (ya da klasörü Android Studio'da aç).
+
+**İmza anahtarı:** Depoda yoktur; GitHub'da `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`,
+`ANDROID_KEY_PASSWORD` gizli değişkenlerinde ve operatörün bilgisayarındaki yedekte durur. Kaybolursa yüklü uygulamalar
+güncellenemez. Google Play'e geçilirse Play App Signing'in parmak izi de `assetlinks.json`'a eklenmelidir.
 
 ## PostgreSQL'e geçiş
 

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { VerifiedStamp } from "@/components/common/verified-stamp";
 import { ConsentPanel } from "@/components/verification/consent-panel";
-import { BarcodeForm } from "@/components/verification/barcode-form";
+import { EDevletDocumentFlow } from "@/components/verification/edevlet-document-flow";
 import { Uploader } from "@/components/verification/uploader";
 import { VerificationNameFields } from "@/components/verification/verification-name";
 import { ButtonLink } from "@/components/ui/button";
@@ -159,16 +159,18 @@ export default async function Page({
             {barcodeMode ? (
               <Card className="flex flex-col gap-4 p-4 sm:p-5">
                 <div className="flex flex-col gap-1.5">
-                  <h2 className="t-card text-ink">e-Devlet barkoduyla anında doğrula</h2>
+                  <h2 className="t-card text-ink">e-Devlet belgenle anında doğrula</h2>
                   <p className="t-body t-prose text-ink-2">
-                    e-Devlet&apos;ten aldığın YÖK öğrenci belgesinin ya da mezun belgesinin barkod numarasını gir.
-                    Belgeyi e-Devlet&apos;in belge doğrulama hizmetine sorarız; sonuç birkaç saniyede gelir.
+                    e-Devlet&apos;ten YÖK öğrenci belgeni ya da mezun belgeni al, PDF&apos;i buraya yükle. Barkodu ve
+                    T.C. kimlik numaranı belgeden okuruz, belgeyi e-Devlet&apos;in belge doğrulama hizmetine sorarız;
+                    sonuç birkaç saniyede gelir.
                   </p>
                 </div>
-                <BarcodeForm disabled={remaining === 0} />
+                <EDevletDocumentFlow disabled={remaining === 0} />
                 <p className="t-meta t-prose text-ink-3">
-                  Barkod ve T.C. kimlik numaran yalnız belgenin doğrulanması için e-Devlet Kapısı&apos;na iletilir
-                  ve saklanmaz. Bugün {remaining} deneme hakkın kaldı.{" "}
+                  Belge yalnız okunurken bellekte tutulur, saklanmaz. Barkod ve T.C. kimlik numaran yalnız belgenin
+                  doğrulanması için e-Devlet Kapısı&apos;na iletilir ve saklanmaz. Bugün {remaining} deneme hakkın
+                  kaldı.{" "}
                   <Link href="/kvkk/aydinlatma" className="text-pen underline underline-offset-2">
                     Aydınlatma metni
                   </Link>

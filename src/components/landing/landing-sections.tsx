@@ -200,6 +200,7 @@ const FOOTER_LINKS = [
   { href: "/gizlilik", label: "Gizlilik politikası" },
   { href: "/kvkk/aydinlatma", label: "KVKK aydınlatma metni" },
   { href: "/cerezler", label: "Çerezler" },
+  { href: "/uygulama", label: "Android uygulaması" },
   { href: "/kvkk/iletisim", label: "İletişim" },
 ] as const;
 

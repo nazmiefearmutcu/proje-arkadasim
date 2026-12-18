@@ -89,6 +89,8 @@ export const LIMITS = {
   // e-Devlet barkod sorgusu: kullanıcı başına ve tüm site için (e-Devlet'i yormamak için).
   edevletUser: [10, 60 * 60_000],
   edevletGlobal: [120, 60 * 60_000],
+  // e-Devlet belgesinden barkod okuma (kullanıcı başına): PDF ayrıştırma ve OCR işlemciyi yorar.
+  edevletRead: [10, 60 * 60_000],
   // İki adımlı doğrulama kodu (kullanıcı başına, yalnız hatalı kodlar sayılır). Şifreyi bilen birinin
   // 6 haneli kodu tahmin etmesini pratikte imkânsız kılar: kısa pencere hızlı, günlük pencere uzun süreli
   // denemeyi keser (günde en fazla 30 tahmin).

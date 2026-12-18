@@ -9,6 +9,7 @@ import { Input, type InputProps } from "@/components/ui/input";
 import { focusRing } from "@/components/ui/styles";
 import type { ActionResult } from "@/lib/action-result";
 import type { TwoFactorSetup } from "@/lib/auth/two-factor/service";
+import { androidBridge } from "@/lib/mobile-bridge";
 import {
   confirmTwoFactorSetupAction,
   disableTwoFactorAction,
@@ -271,17 +272,32 @@ function RecoveryCodes({ codes, onDone }: { codes: string[]; onDone: () => void 
       await navigator.clipboard.writeText(text);
       setCopied(true);
     } catch {
-      setCopied(false);
+      // Android uygulamasının WebView'unda pano API'si kapalı olabilir: köprü kopyalar.
+      const bridge = androidBridge();
+      if (bridge) {
+        bridge.copyText(text);
+        setCopied(true);
+      } else {
+        setCopied(false);
+      }
     }
   }
 
   function download() {
+    const fileName = "probuddy-kurtarma-kodlari.txt";
+    // WebView blob indirmesini desteklemez: uygulamanın içinde dosyayı köprü kaydeder.
+    const bridge = androidBridge();
+    if (bridge) {
+      bridge.saveText(fileName, text);
+      return;
+    }
     const url = URL.createObjectURL(new Blob([text], { type: "text/plain;charset=utf-8" }));
     const link = document.createElement("a");
     link.href = url;
-    link.download = "probuddy-kurtarma-kodlari.txt";
+    link.download = fileName;
     link.click();
-    URL.revokeObjectURL(url);
+    // Hemen iptal edilirse bazı tarayıcılar indirmeyi başlatamaz.
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
   }
 
   return (

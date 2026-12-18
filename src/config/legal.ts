@@ -7,7 +7,8 @@
 // 2026-12-02: veri sorumlusu (gerçek kişi) yazıldı; iletişim ve başvuru ayrı iletişim sayfasına taşındı.
 // 2026-12-02.2: aktarım dayanağı şablon cümlesi kaldırıldı (alan boşken yazılmaz).
 // 2026-12-12: herkese açık tercih edilen isim ile doğrulamada kullanılan kimlik adı ayrıldı.
-export const LEGAL_VERSION = "2026-12-12";
+// 2026-12-18: e-Devlet barkodu ve T.C. kimlik no yüklenen belgeden okunabilir (aydınlatma metni).
+export const LEGAL_VERSION = "2026-12-18";
 
 export const LEGAL = {
   // Veri sorumlusu: platformu kendi adına işleten gerçek kişi.
