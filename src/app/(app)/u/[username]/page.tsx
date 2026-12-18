@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { DisciplineChip } from "@/components/common/discipline-chip";
 import { ProjectCard } from "@/components/common/project-card";
@@ -9,7 +10,9 @@ import { ButtonLink } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Section } from "@/components/ui/section";
+import { focusRing } from "@/components/ui/styles";
 import { requireVerified } from "@/lib/auth/guards";
+import { cn } from "@/lib/cn";
 import { displayName } from "@/lib/display-name";
 import { loadProfile } from "@/lib/social/profile";
 
@@ -34,6 +37,10 @@ export default async function Page({ params }: { params: Promise<{ username: str
   const { person, isSelf, follow, counts, ownedProjects, memberProjects, openProjectsForInvite } = lookup;
   const name = displayName(person);
   const isVerified = person.verificationStatus === "VERIFIED";
+  // Kendi listeleri Network sekmelerinde (geri takip düğmeleriyle); başkasınınki bağlantılar sayfasında.
+  const connectionsHref = (tab: "takipciler" | "takip") =>
+    isSelf ? `/network?sekme=${tab}` : `/u/${encodeURIComponent(person.username)}/baglantilar?sekme=${tab}`;
+  const countLink = cn("inline-flex min-h-11 items-center gap-1 rounded-control hover:text-ink", focusRing);
 
   const yearLine =
     person.academicStatus === "GRADUATE" && person.graduationYear
@@ -43,6 +50,10 @@ export default async function Page({ params }: { params: Promise<{ username: str
         : person.graduationYear
           ? `${person.graduationYear} mezunu`
           : null;
+  // Boş bilgi bloğu başlıkla sayılar arasında boşluk bırakmasın.
+  const hasDetails = Boolean(
+    person.disciplineGroup || person.department || person.university || person.faculty || yearLine || person.city,
+  );
 
   return (
     <>
@@ -59,26 +70,34 @@ export default async function Page({ params }: { params: Promise<{ username: str
           {isVerified ? <VerifiedStamp size="lg" academicStatus={person.academicStatus} /> : null}
         </div>
 
-        <div className="flex flex-col gap-1.5">
-          <div className="flex flex-wrap items-center gap-2">
-            {person.disciplineGroup ? <DisciplineChip id={person.disciplineGroup} /> : null}
-            {person.department ? <span className="t-label text-ink">{person.department}</span> : null}
+        {hasDetails ? (
+          <div className="flex flex-col gap-1.5">
+            <div className="flex flex-wrap items-center gap-2">
+              {person.disciplineGroup ? <DisciplineChip id={person.disciplineGroup} /> : null}
+              {person.department ? <span className="t-label text-ink">{person.department}</span> : null}
+            </div>
+            {person.university ? <p className="t-body text-ink-2">{person.university}</p> : null}
+            {person.faculty ? <p className="t-meta text-ink-2">{person.faculty}</p> : null}
+            {yearLine ? <p className="t-meta text-ink-2">{yearLine}</p> : null}
+            {person.city ? <p className="t-meta text-ink-2">{person.city}</p> : null}
           </div>
-          {person.university ? <p className="t-body text-ink-2">{person.university}</p> : null}
-          {person.faculty ? <p className="t-meta text-ink-2">{person.faculty}</p> : null}
-          {yearLine ? <p className="t-meta text-ink-2">{yearLine}</p> : null}
-          {person.city ? <p className="t-meta text-ink-2">{person.city}</p> : null}
-        </div>
+        ) : null}
 
         {person.bio ? <p className="t-body t-prose whitespace-pre-line text-ink-2">{person.bio}</p> : null}
 
-        <div className="flex flex-wrap items-center gap-2">
-          {person.lookingForProject ? <Chip selected>Proje arıyor</Chip> : null}
-        </div>
+        {person.lookingForProject ? (
+          <div className="flex flex-wrap items-center gap-2">
+            <Chip selected>Proje arıyor</Chip>
+          </div>
+        ) : null}
 
-        <div className="flex flex-wrap gap-4 t-label text-ink-2">
-          <span>{counts.followers} takipçi</span>
-          <span>{counts.following} takip</span>
+        <div className="-my-2 flex flex-wrap gap-x-5 t-label text-ink-2">
+          <Link href={connectionsHref("takipciler")} className={countLink}>
+            <span className="font-[700] text-ink">{counts.followers}</span> takipçi
+          </Link>
+          <Link href={connectionsHref("takip")} className={countLink}>
+            <span className="font-[700] text-ink">{counts.following}</span> takip
+          </Link>
         </div>
 
         {isSelf ? (
@@ -163,7 +182,6 @@ export default async function Page({ params }: { params: Promise<{ username: str
           <p className="t-body text-ink-2">Henüz bir ekibe katılmadı.</p>
         )}
       </Section>
-
     </>
   );
 }

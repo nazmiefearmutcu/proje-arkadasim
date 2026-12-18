@@ -12,6 +12,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { Tabs, type TabItem } from "@/components/ui/tabs";
 import { focusRing } from "@/components/ui/styles";
 import { requireVerified } from "@/lib/auth/guards";
+import { profileHref } from "@/lib/profile-href";
 import { listIncomingInvites } from "@/lib/social/network-queries";
 import { createIntroductions, getSuggestions } from "@/lib/social/suggestions";
 import { getFollowCounts, listFollowers, listFollowing } from "@/lib/social/follow-queries";
@@ -85,14 +86,12 @@ function InvitesTab({ invites }: { invites: Awaited<ReturnType<typeof listIncomi
             </h2>
             <div className="flex flex-col gap-1">
               <span className="t-meta text-ink-3">Davet eden</span>
-              <UserRow person={invite.inviter} />
+              <UserRow person={invite.inviter} href={profileHref(invite.inviter)} />
             </div>
             <div className="flex flex-wrap gap-1.5">
               <Chip>{invite.roleTitle ?? "Beceri fark etmez"}</Chip>
             </div>
-            {invite.message ? (
-              <p className="t-body whitespace-pre-line text-ink-2">{invite.message}</p>
-            ) : null}
+            {invite.message ? <p className="t-body whitespace-pre-line text-ink-2">{invite.message}</p> : null}
             <InviteResponse inviteId={invite.id} />
           </Card>
         </li>
@@ -124,6 +123,7 @@ async function IntroductionsTab({ viewerId }: { viewerId: string }) {
             <li key={suggestion.person.id}>
               <UserRow
                 person={suggestion.person}
+                href={profileHref(suggestion.person)}
                 reason={suggestion.reason || undefined}
                 action={
                   <div className="flex flex-col items-end gap-1">
@@ -163,6 +163,7 @@ async function FollowersTab({ viewerId }: { viewerId: string }) {
         <li key={entry.person.id}>
           <UserRow
             person={entry.person}
+            href={profileHref(entry.person)}
             action={<FollowButton userId={entry.person.id} initialFollowing={entry.viewerFollows} />}
           />
         </li>
@@ -194,6 +195,7 @@ async function FollowingTab({ viewerId }: { viewerId: string }) {
         <li key={entry.person.id}>
           <UserRow
             person={entry.person}
+            href={profileHref(entry.person)}
             action={<FollowButton userId={entry.person.id} initialFollowing={entry.viewerFollows} />}
           />
         </li>

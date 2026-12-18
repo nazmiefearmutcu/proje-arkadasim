@@ -41,6 +41,7 @@ export function SideNav({ initial }: { initial: Counters | null }) {
               <li key={item.href}>
                 <Link
                   href={item.href}
+                  prefetch={initial !== null ? true : null}
                   aria-current={active ? "page" : undefined}
                   aria-label={navAccessibleName(item, badgeCount)}
                   className={itemClasses(active)}

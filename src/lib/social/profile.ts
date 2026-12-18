@@ -1,9 +1,24 @@
 import type { CurrentUser } from "@/lib/auth/user-select";
 import { db } from "@/lib/db";
-import { personSummarySelect, projectCardInclude, toProjectCardData, type ProjectCardData } from "@/lib/dto";
+import {
+  personSummarySelect,
+  projectCardInclude,
+  toPersonSummary,
+  toProjectCardData,
+  type PersonSummary,
+  type ProjectCardData,
+} from "@/lib/dto";
 import { parseList } from "@/lib/json-fields";
 import { getViewerOpenProjectsForInvite, type OpenProjectForInvite } from "@/lib/projects/queries";
-import { getFollowCounts, getFollowState, type FollowCounts, type FollowState } from "./follow-queries";
+import {
+  getFollowCounts,
+  getFollowState,
+  listFollowers,
+  listFollowing,
+  type FollowCounts,
+  type FollowListEntry,
+  type FollowState,
+} from "./follow-queries";
 
 // Profil sayfası verisi. Sayfa yalnız bu sonucu çizer.
 
@@ -59,17 +74,11 @@ function openFirst(items: ProjectCardData[]): ProjectCardData[] {
   });
 }
 
-/**
- * Kullanıcı adına göre profil. Hedef yoksa ya da doğrulanmamışsa (görüntüleyen kendisi değilse)
- * "missing" döner. İki yönlü engel varsa yalnız engel bilgisi döner.
- */
-export async function loadProfile(username: string, viewer: CurrentUser): Promise<ProfileLookup> {
-  const user = await db.user.findUnique({ where: { username }, select: { id: true } });
-  if (!user) return { kind: "missing" };
+type ProfileRow = NonNullable<Awaited<ReturnType<typeof findProfileRow>>>;
 
-  const isSelf = user.id === viewer.id;
-  const row = await db.user.findUnique({
-    where: { id: user.id },
+function findProfileRow(username: string) {
+  return db.user.findUnique({
+    where: { username },
     select: {
       ...personSummarySelect,
       bio: true,
@@ -83,7 +92,20 @@ export async function loadProfile(username: string, viewer: CurrentUser): Promis
       interestsJson: true,
     },
   });
+}
+
+type TargetLookup =
+  { kind: "missing" } | Extract<ProfileLookup, { kind: "blocked" }> | { kind: "ok"; row: ProfileRow; isSelf: boolean };
+
+/**
+ * Profil sayfası ve bağlantı listeleri için ortak kural: hedef yoksa ya da doğrulanmamışsa (görüntüleyen
+ * kendisi değilse) "missing"; iki yönlü engel varsa yalnız engel bilgisi.
+ */
+async function resolveProfileTarget(username: string, viewer: CurrentUser): Promise<TargetLookup> {
+  const row = await findProfileRow(username);
   if (!row) return { kind: "missing" };
+
+  const isSelf = row.id === viewer.id;
   if (!isSelf && row.verificationStatus !== "VERIFIED") return { kind: "missing" };
 
   if (!isSelf) {
@@ -105,6 +127,17 @@ export async function loadProfile(username: string, viewer: CurrentUser): Promis
       };
     }
   }
+  return { kind: "ok", row, isSelf };
+}
+
+/**
+ * Kullanıcı adına göre profil. Hedef yoksa ya da doğrulanmamışsa (görüntüleyen kendisi değilse)
+ * "missing" döner. İki yönlü engel varsa yalnız engel bilgisi döner.
+ */
+export async function loadProfile(username: string, viewer: CurrentUser): Promise<ProfileLookup> {
+  const target = await resolveProfileTarget(username, viewer);
+  if (target.kind !== "ok") return target;
+  const { row, isSelf } = target;
 
   const [follow, counts, owned, member, openProjectsForInvite] = await Promise.all([
     getFollowState(viewer.id, row.id),
@@ -158,4 +191,37 @@ export async function loadProfile(username: string, viewer: CurrentUser): Promis
     memberProjects: member.map(toProjectCardData),
     openProjectsForInvite,
   };
+}
+
+export type ConnectionsTab = "takipciler" | "takip";
+
+export type ConnectionsLookup =
+  | { kind: "missing" }
+  | Extract<ProfileLookup, { kind: "blocked" }>
+  | {
+      kind: "ok";
+      person: PersonSummary;
+      isSelf: boolean;
+      counts: FollowCounts;
+      entries: FollowListEntry[];
+    };
+
+/**
+ * Bir kişinin takipçileri ya da takip ettikleri. Profil sayfasıyla aynı görünürlük ve engel kuralları
+ * geçerlidir; listede görüntüleyenle engel ilişkisi olanlar çıkarılır.
+ */
+export async function loadConnections(
+  username: string,
+  viewer: CurrentUser,
+  tab: ConnectionsTab,
+): Promise<ConnectionsLookup> {
+  const target = await resolveProfileTarget(username, viewer);
+  if (target.kind !== "ok") return target;
+  const { row, isSelf } = target;
+
+  const [counts, entries] = await Promise.all([
+    getFollowCounts(row.id),
+    tab === "takipciler" ? listFollowers(row.id, viewer.id) : listFollowing(row.id, viewer.id),
+  ]);
+  return { kind: "ok", person: toPersonSummary(row), isSelf, counts, entries };
 }

@@ -1,132 +1,330 @@
 "use client";
 
-import { ChevronLeft, ChevronRight, Maximize2, X } from "lucide-react";
-import { useRef, useState, type KeyboardEvent } from "react";
+import { ChevronLeft, ChevronRight, X } from "lucide-react";
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type RefObject } from "react";
 import { cn } from "@/lib/cn";
 import type { ProjectImageView } from "@/lib/project-images/view";
 import { focusRing } from "@/components/ui/styles";
 
+/** Sahnenin en/boy oranı ilk görselden alınır; çok uzun ya da çok yatay görseller bu aralıkta tutulur. */
+const MIN_RATIO = 4 / 5;
+const MAX_RATIO = 16 / 9;
+const DEFAULT_RATIO = 4 / 3;
+
+const hideScrollbar = "[scrollbar-width:none] [&::-webkit-scrollbar]:hidden";
+
+function clampRatio(width: number, height: number): number {
+  if (!width || !height) return DEFAULT_RATIO;
+  return Math.min(MAX_RATIO, Math.max(MIN_RATIO, width / height));
+}
+
+/** Kaydırmalı şeridin o an görünen sırası ve belirli bir sıraya kaydırma. */
+function useTrack(trackRef: RefObject<HTMLDivElement | null>, count: number) {
+  const [index, setIndex] = useState(0);
+
+  const onScroll = useCallback(() => {
+    const track = trackRef.current;
+    if (!track || track.clientWidth === 0) return;
+    setIndex(Math.min(count - 1, Math.max(0, Math.round(track.scrollLeft / track.clientWidth))));
+  }, [trackRef, count]);
+
+  const scrollTo = useCallback(
+    (target: number, behavior: ScrollBehavior = "smooth") => {
+      const track = trackRef.current;
+      if (!track) return;
+      const next = (target + count) % count;
+      track.scrollTo({ left: next * track.clientWidth, behavior });
+      setIndex(next);
+    },
+    [trackRef, count],
+  );
+
+  return { index, onScroll, scrollTo };
+}
+
+function Dots({ count, active, tone }: { count: number; active: number; tone: "light" | "dark" }) {
+  return (
+    <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-3 flex justify-center gap-1.5">
+      {Array.from({ length: count }, (_, i) => (
+        <span
+          key={i}
+          className={cn(
+            "h-1.5 rounded-full shadow-[0_0_2px_rgb(0_0_0/0.45)] transition-all duration-200",
+            i === active ? "w-5" : "w-1.5",
+            tone === "light" ? (i === active ? "bg-white" : "bg-white/60") : i === active ? "bg-white" : "bg-white/45",
+          )}
+        />
+      ))}
+    </div>
+  );
+}
+
 /**
- * Proje sayfasının içerik alanı: başlığın üstünde, kartın üst kenarına yaslı görsel sahnesi. Görsel
- * kırpılmaz (ekran görüntüleri ve afişler bütün görünür). Birden çok görselde oklar, küçük resimler ve
- * klavye okları gezinir; görsele basınca tam ekran açılır.
+ * Proje sayfasının görselleri: kartın üstünde, kenardan kenara kaydırmalı sahne (telefonda parmakla kaydırılır,
+ * fare ile kullanılan ekranlarda üzerine gelince oklar çıkar). Görsel kırpılmaz; boş kalan kenarları aynı görselin
+ * bulanık hâli doldurur. Görsele dokununca tam ekran açılır; tam ekranda da kaydırılarak gezilir, geri tuşu kapatır.
  */
 export function ProjectGallery({ images, title }: { images: ProjectImageView[]; title: string }) {
-  const [index, setIndex] = useState(0);
-  const dialogRef = useRef<HTMLDialogElement>(null);
-  if (images.length === 0) return null;
+  const trackRef = useRef<HTMLDivElement>(null);
+  const firstImageRef = useRef<HTMLImageElement>(null);
+  const [ratio, setRatio] = useState(DEFAULT_RATIO);
+  const [viewerStart, setViewerStart] = useState<number | null>(null);
+  const { index, onScroll, scrollTo } = useTrack(trackRef, images.length);
 
-  const current = images[Math.min(index, images.length - 1)];
+  // Görsel önbellekten gelirse React bağlanmadan yüklenir ve onLoad kaçar: boyut bağlanınca da okunur.
+  useEffect(() => {
+    const image = firstImageRef.current;
+    if (image?.complete && image.naturalWidth) setRatio(clampRatio(image.naturalWidth, image.naturalHeight));
+  }, []);
+
+  if (images.length === 0) return null;
   const many = images.length > 1;
   const label = (i: number) => images[i].alt || `${title}, görsel ${i + 1}`;
 
-  function go(step: number): void {
-    setIndex((value) => (value + step + images.length) % images.length);
+  function onKeyDown(event: KeyboardEvent<HTMLElement>): void {
+    if (!many) return;
+    if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
+      event.preventDefault();
+      scrollTo(index + (event.key === "ArrowRight" ? 1 : -1));
+    }
+  }
+
+  const arrow = cn(
+    "absolute top-1/2 hidden size-10 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-black shadow-sm",
+    "opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:hover)]:flex",
+    focusRing,
+  );
+
+  return (
+    <section
+      aria-label="Proje görselleri"
+      aria-roledescription="galeri"
+      onKeyDown={onKeyDown}
+      className="group relative overflow-hidden border-b border-line bg-black"
+    >
+      <div
+        ref={trackRef}
+        onScroll={onScroll}
+        className={cn("flex snap-x snap-mandatory overflow-x-auto overscroll-x-contain", hideScrollbar)}
+      >
+        {images.map((image, i) => (
+          <button
+            key={image.id}
+            type="button"
+            onClick={() => setViewerStart(i)}
+            aria-label={`${label(i)}. Tam ekran aç`}
+            className={cn(
+              "relative block max-h-[75vh] w-full shrink-0 snap-center overflow-hidden",
+              focusRing,
+              "focus-visible:-outline-offset-4",
+            )}
+            style={{ aspectRatio: ratio }}
+          >
+            {/* Boş kenarları dolduran bulanık arka plan (görselin kendisi kırpılmaz). */}
+            {/* eslint-disable-next-line @next/next/no-img-element -- dekoratif arka plan */}
+            <img
+              src={image.url}
+              alt=""
+              aria-hidden="true"
+              loading={i === 0 ? "eager" : "lazy"}
+              decoding="async"
+              className="absolute inset-0 size-full scale-110 object-cover opacity-60 blur-2xl"
+            />
+            {/* eslint-disable-next-line @next/next/no-img-element -- korumalı adres; next/image önbelleği uygun değil */}
+            <img
+              ref={i === 0 ? firstImageRef : undefined}
+              src={image.url}
+              alt={label(i)}
+              loading={i === 0 ? "eager" : "lazy"}
+              decoding="async"
+              onLoad={
+                i === 0
+                  ? (event) => setRatio(clampRatio(event.currentTarget.naturalWidth, event.currentTarget.naturalHeight))
+                  : undefined
+              }
+              className="relative size-full object-contain"
+            />
+          </button>
+        ))}
+      </div>
+
+      {many ? (
+        <>
+          <button
+            type="button"
+            onClick={() => scrollTo(index - 1)}
+            aria-label="Önceki görsel"
+            className={cn(arrow, "left-3")}
+          >
+            <ChevronLeft aria-hidden="true" strokeWidth={2} className="size-5" />
+          </button>
+          <button
+            type="button"
+            onClick={() => scrollTo(index + 1)}
+            aria-label="Sonraki görsel"
+            className={cn(arrow, "right-3")}
+          >
+            <ChevronRight aria-hidden="true" strokeWidth={2} className="size-5" />
+          </button>
+          <Dots count={images.length} active={index} tone="light" />
+          <span aria-live="polite" className="sr-only">
+            Görsel {index + 1} / {images.length}
+          </span>
+        </>
+      ) : null}
+
+      {viewerStart !== null ? (
+        <FullscreenViewer
+          images={images}
+          start={viewerStart}
+          label={label}
+          onClose={(last) => {
+            setViewerStart(null);
+            scrollTo(last, "instant");
+          }}
+        />
+      ) : null}
+    </section>
+  );
+}
+
+/**
+ * Tam ekran görünüm: siyah zemin, görsel ekrana sığar, parmakla kaydırılır. Kapatma: çarpı, Esc ya da telefonun geri
+ * tuşu (açılırken tarayıcı geçmişine bir adım eklenir; geri tuşu sayfadan çıkmak yerine tam ekranı kapatır).
+ */
+function FullscreenViewer({
+  images,
+  start,
+  label,
+  onClose,
+}: {
+  images: ProjectImageView[];
+  start: number;
+  label: (i: number) => string;
+  onClose: (lastIndex: number) => void;
+}) {
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const trackRef = useRef<HTMLDivElement>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const { index, onScroll, scrollTo } = useTrack(trackRef, images.length);
+  const indexRef = useRef(start);
+  const closedRef = useRef(false);
+  const many = images.length > 1;
+
+  useEffect(() => {
+    indexRef.current = index;
+  }, [index]);
+
+  const finish = useCallback(() => {
+    if (closedRef.current) return;
+    closedRef.current = true;
+    dialogRef.current?.close();
+    onClose(indexRef.current);
+  }, [onClose]);
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    dialog.showModal();
+    scrollTo(start, "instant");
+    // Klavye ve ekran okuyucu için odak kapatma düğmesine geçer.
+    closeRef.current?.focus();
+    const root = document.documentElement;
+    const previousOverflow = root.style.overflow;
+    root.style.overflow = "hidden";
+    // Geri tuşu tam ekranı kapatsın: geçmişe aynı adresle (Next.js durumu korunarak) bir adım eklenir.
+    window.history.pushState(window.history.state, "", window.location.href);
+    const onPopState = () => finish();
+    window.addEventListener("popstate", onPopState);
+    return () => {
+      window.removeEventListener("popstate", onPopState);
+      root.style.overflow = previousOverflow;
+    };
+    // Yalnız açılışta bir kez çalışır.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  /** Çarpı ya da Esc: eklenen geçmiş adımı geri alınır; popstate tam ekranı kapatır. */
+  function requestClose(): void {
+    if (!closedRef.current) window.history.back();
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLElement>): void {
     if (!many) return;
-    if (event.key === "ArrowRight") {
+    if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
       event.preventDefault();
-      go(1);
-    } else if (event.key === "ArrowLeft") {
-      event.preventDefault();
-      go(-1);
+      scrollTo(index + (event.key === "ArrowRight" ? 1 : -1));
     }
   }
 
-  const arrow = "absolute top-1/2 flex size-11 -translate-y-1/2 items-center justify-center rounded-full bg-surface/90 text-ink shadow-sm hover:bg-surface";
+  const arrow = cn(
+    "absolute top-1/2 hidden size-11 -translate-y-1/2 items-center justify-center rounded-full bg-white/15 text-white hover:bg-white/25 [@media(hover:hover)]:flex",
+    focusRing,
+  );
 
   return (
-    <section aria-label="Proje görselleri" aria-roledescription="galeri" onKeyDown={onKeyDown} className="border-b border-line">
-      <div className="relative bg-surface-2">
-        <button
-          type="button"
-          onClick={() => dialogRef.current?.showModal()}
-          aria-label={`${label(index)}. Tam ekran aç`}
-          className={cn("group block aspect-[16/9] w-full", focusRing, "focus-visible:-outline-offset-2")}
-        >
-          {/* eslint-disable-next-line @next/next/no-img-element -- korumalı adres; next/image önbelleği uygun değil */}
-          <img src={current.url} alt={label(index)} className="size-full object-contain" />
-          <span className="absolute right-3 bottom-3 flex size-9 items-center justify-center rounded-full bg-surface/90 text-ink opacity-0 shadow-sm transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
-            <Maximize2 aria-hidden="true" strokeWidth={1.75} className="size-4" />
-          </span>
-        </button>
-        {many ? (
-          <>
-            <button type="button" onClick={() => go(-1)} aria-label="Önceki görsel" className={cn(arrow, "left-3", focusRing)}>
-              <ChevronLeft aria-hidden="true" strokeWidth={2} className="size-5" />
-            </button>
-            <button type="button" onClick={() => go(1)} aria-label="Sonraki görsel" className={cn(arrow, "right-3", focusRing)}>
-              <ChevronRight aria-hidden="true" strokeWidth={2} className="size-5" />
-            </button>
-            <span aria-live="polite" className="absolute top-3 right-3 rounded-chip bg-surface/90 px-2.5 py-1 t-mono text-ink shadow-sm">
-              {index + 1} / {images.length}
-            </span>
-          </>
-        ) : null}
+    <dialog
+      ref={dialogRef}
+      aria-label={label(index)}
+      onKeyDown={onKeyDown}
+      onCancel={(event) => {
+        event.preventDefault();
+        requestClose();
+      }}
+      className="m-0 h-dvh max-h-none w-dvw max-w-none overflow-hidden bg-black p-0 text-white backdrop:bg-black"
+    >
+      <div
+        ref={trackRef}
+        onScroll={onScroll}
+        className={cn("flex size-full snap-x snap-mandatory overflow-x-auto overscroll-contain", hideScrollbar)}
+      >
+        {images.map((image, i) => (
+          <div key={image.id} className="flex size-full shrink-0 snap-center items-center justify-center">
+            {/* eslint-disable-next-line @next/next/no-img-element -- tam ekran görünüm */}
+            <img src={image.url} alt={label(i)} decoding="async" className="max-h-full max-w-full object-contain" />
+          </div>
+        ))}
       </div>
 
-      {many ? (
-        <ul aria-label="Görseli seç" className="flex gap-2 overflow-x-auto bg-surface px-6 py-3 sm:px-7">
-          {images.map((image, i) => (
-            <li key={image.id} className="shrink-0">
-              <button
-                type="button"
-                aria-pressed={i === index}
-                aria-label={`${i + 1}. görsel`}
-                onClick={() => setIndex(i)}
-                className={cn(
-                  "block h-14 w-20 overflow-hidden rounded-control border-2 bg-surface-2",
-                  i === index ? "border-pen" : "border-transparent opacity-70 hover:opacity-100",
-                  focusRing,
-                )}
-              >
-                {/* eslint-disable-next-line @next/next/no-img-element -- küçük resim */}
-                <img src={image.url} alt="" className="size-full object-cover" />
-              </button>
-            </li>
-          ))}
-        </ul>
-      ) : null}
-
-      <dialog
-        ref={dialogRef}
-        aria-label={label(index)}
-        onKeyDown={onKeyDown}
-        onClick={(event) => {
-          // Görselin dışına basınca kapanır.
-          if (event.target === event.currentTarget) dialogRef.current?.close();
-        }}
-        className="m-0 h-dvh max-h-none w-dvw max-w-none bg-transparent p-0 backdrop:bg-black/85"
+      <button
+        ref={closeRef}
+        type="button"
+        onClick={requestClose}
+        aria-label="Tam ekranı kapat"
+        className={cn(
+          "absolute top-[max(16px,env(safe-area-inset-top))] right-4 flex size-11 items-center justify-center rounded-full bg-black/50 text-white",
+          focusRing,
+        )}
       >
-        <div className="pointer-events-none flex size-full items-center justify-center p-4 sm:p-10">
-          {/* eslint-disable-next-line @next/next/no-img-element -- tam ekran görünüm */}
-          <img src={current.url} alt={label(index)} className="pointer-events-auto max-h-full max-w-full object-contain" />
-        </div>
-        <button
-          type="button"
-          autoFocus
-          onClick={() => dialogRef.current?.close()}
-          aria-label="Tam ekranı kapat"
-          className={cn("absolute top-4 right-4 flex size-11 items-center justify-center rounded-full bg-white/90 text-black", focusRing)}
-        >
-          <X aria-hidden="true" strokeWidth={2} className="size-5" />
-        </button>
-        {many ? (
-          <>
-            <button type="button" onClick={() => go(-1)} aria-label="Önceki görsel" className={cn(arrow, "left-4 bg-white/90 text-black", focusRing)}>
-              <ChevronLeft aria-hidden="true" strokeWidth={2} className="size-5" />
-            </button>
-            <button type="button" onClick={() => go(1)} aria-label="Sonraki görsel" className={cn(arrow, "right-4 bg-white/90 text-black", focusRing)}>
-              <ChevronRight aria-hidden="true" strokeWidth={2} className="size-5" />
-            </button>
-            <span className="absolute bottom-5 left-1/2 -translate-x-1/2 rounded-chip bg-white/90 px-3 py-1 t-mono text-black">
-              {index + 1} / {images.length}
-            </span>
-          </>
-        ) : null}
-      </dialog>
-    </section>
+        <X aria-hidden="true" strokeWidth={2} className="size-6" />
+      </button>
+
+      {many ? (
+        <>
+          <button
+            type="button"
+            onClick={() => scrollTo(index - 1)}
+            aria-label="Önceki görsel"
+            className={cn(arrow, "left-4")}
+          >
+            <ChevronLeft aria-hidden="true" strokeWidth={2} className="size-6" />
+          </button>
+          <button
+            type="button"
+            onClick={() => scrollTo(index + 1)}
+            aria-label="Sonraki görsel"
+            className={cn(arrow, "right-4")}
+          >
+            <ChevronRight aria-hidden="true" strokeWidth={2} className="size-6" />
+          </button>
+          <div className="pb-[env(safe-area-inset-bottom)]">
+            <Dots count={images.length} active={index} tone="dark" />
+          </div>
+          <span aria-live="polite" className="sr-only">
+            Görsel {index + 1} / {images.length}
+          </span>
+        </>
+      ) : null}
+    </dialog>
   );
 }

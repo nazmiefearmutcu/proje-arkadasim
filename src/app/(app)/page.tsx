@@ -9,6 +9,7 @@ import {
 } from "@/components/landing/landing-sections";
 import { ProjectCard } from "@/components/common/project-card";
 import { UserRow } from "@/components/common/user-row";
+import { profileHref } from "@/lib/profile-href";
 import { FollowButton } from "@/components/social/follow-button";
 import { ButtonLink } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -106,6 +107,7 @@ async function FeedEmpty({ viewer }: { viewer: CurrentUser }) {
               <li key={suggestion.person.id}>
                 <UserRow
                   person={suggestion.person}
+                  href={profileHref(suggestion.person)}
                   reason={suggestion.reason || undefined}
                   action={<FollowButton userId={suggestion.person.id} initialFollowing={false} />}
                 />
@@ -131,15 +133,16 @@ async function HomeRail({ viewer }: { viewer: CurrentUser }) {
           <p className="mt-0.5 text-[11px] text-ink-2">Ortak ilgi alanlarınıza ve bölümünüze göre</p>
         </div>
         <ul className="flex flex-col divide-y divide-line px-4">
-            {suggestions.map((suggestion) => (
-              <li key={suggestion.person.id}>
-                <UserRow
-                  person={suggestion.person}
-                  reason={suggestion.reason || undefined}
-                  action={<FollowButton userId={suggestion.person.id} initialFollowing={false} />}
-                />
-              </li>
-            ))}
+          {suggestions.map((suggestion) => (
+            <li key={suggestion.person.id}>
+              <UserRow
+                person={suggestion.person}
+                href={profileHref(suggestion.person)}
+                reason={suggestion.reason || undefined}
+                action={<FollowButton userId={suggestion.person.id} initialFollowing={false} />}
+              />
+            </li>
+          ))}
         </ul>
         <div className="border-t border-line bg-surface-2 px-4 py-2.5 text-center">
           <Link
