@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Site yalnız açık temalıdır; uygulama da açık temada kalır. -->
+    <style name="Theme.ProBuddy" parent="Theme.AppCompat.Light.NoActionBar">
+        <item name="colorPrimary">@color/pen</item>
+        <item name="colorPrimaryDark">@color/surface</item>
+        <item name="colorAccent">@color/pen</item>
+        <item name="android:windowBackground">@color/surface</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+
+    <!-- Açılış ekranı (Android 12+ SplashScreen API, eski sürümlerde androidx uyumluluk katmanı). -->
+    <style name="Theme.ProBuddy.Starting" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/surface</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_icon</item>
+        <item name="postSplashScreenTheme">@style/Theme.ProBuddy</item>
+    </style>
+</resources>

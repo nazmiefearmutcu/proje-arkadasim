@@ -10,3 +10,5 @@ tests
 docs
 *.log
 tsconfig.tsbuildinfo
+android
+.github

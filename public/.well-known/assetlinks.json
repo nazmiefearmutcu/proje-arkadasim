@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "tr.com.projearkadasim",
+      "sha256_cert_fingerprints": [
+        "12:AA:10:B7:3B:4E:96:F2:32:26:DF:13:27:0B:CA:9E:DC:35:7D:B4:06:7B:8C:7B:BA:19:34:A5:06:67:ED:74"
+      ]
+    }
+  }
+]

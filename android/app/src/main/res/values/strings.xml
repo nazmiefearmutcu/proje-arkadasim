@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">ProBuddy</string>
+    <string name="error_title">Bağlantı kurulamadı</string>
+    <string name="error_text">İnternet bağlantını kontrol edip tekrar dene.</string>
+    <string name="retry">Tekrar dene</string>
+    <string name="choose_file">Dosya seç</string>
+    <string name="no_app_for_link">Bu bağlantıyı açacak bir uygulama bulunamadı.</string>
+    <string name="no_app_for_files">Dosya seçecek bir uygulama bulunamadı.</string>
+    <string name="downloading">İndiriliyor: %1$s</string>
+    <string name="saved_to_downloads">İndirilenler klasörüne kaydedildi: %1$s</string>
+    <string name="save_failed">Dosya kaydedilemedi.</string>
+    <string name="copied">Panoya kopyalandı</string>
+    <string name="download_unsupported">Bu dosya uygulamadan indirilemiyor.</string>
+    <string name="notification_channel">Mesajlar ve bildirimler</string>
+    <string name="notification_channel_description">Yeni mesaj, mesaj isteği, proje daveti ve bildirimler</string>
+</resources>

@@ -53,3 +53,14 @@ next-env.d.ts
 
 # SDD review packages
 docs/superpowers/sdd/*-review-package*.txt
+
+# Android
+android/.gradle/
+android/.kotlin/
+android/build/
+android/app/build/
+android/local.properties
+android/.idea/
+*.p12
+*.jks
+*.keystore
