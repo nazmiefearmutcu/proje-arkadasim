@@ -17,9 +17,10 @@ android {
         applicationId = "tr.com.projearkadasim"
         minSdk = 24
         targetSdk = 36
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // CI her derlemede artırır (-PversionCode=<çalıştırma no>): Android yalnız daha büyük sürümün üstüne kurar.
-        versionCode = (findProperty("versionCode") as String?)?.toInt() ?: 1
-        versionName = (findProperty("versionName") as String?) ?: "1.0.0"
+        versionCode = (findProperty("versionCode") as String?)?.toInt() ?: 2
+        versionName = (findProperty("versionName") as String?) ?: "1.1.2"
         buildConfigField("String", "SITE_URL", "\"https://projearkadasim.com.tr\"")
     }
 
@@ -76,6 +77,9 @@ dependencies {
     implementation("androidx.swiperefreshlayout:swiperefreshlayout:1.1.0")
     implementation("androidx.core:core-splashscreen:1.0.1")
     implementation("androidx.work:work-runtime-ktx:2.10.5")
+    implementation("com.google.firebase:firebase-messaging:26.0.3")
 
     testImplementation("junit:junit:4.13.2")
+    androidTestImplementation("androidx.test:runner:1.6.2")
+    androidTestImplementation("androidx.test.ext:junit:1.2.1")
 }

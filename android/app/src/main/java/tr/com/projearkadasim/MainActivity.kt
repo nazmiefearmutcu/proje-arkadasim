@@ -14,6 +14,7 @@ import android.os.Bundle
 import android.os.Environment
 import android.os.SystemClock
 import android.provider.MediaStore
+import android.provider.Settings
 import android.view.View
 import android.webkit.CookieManager
 import android.webkit.GeolocationPermissions
@@ -37,6 +38,12 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.RequiresApi
 import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.app.AlertDialog
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
@@ -73,9 +80,12 @@ class MainActivity : AppCompatActivity() {
         cameraImageUri = null
     }
 
+    private var inboxJob: Job? = null
+    private var periodicCheck: Job? = null
+    private var resumed = false
     private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
-        // İzin verilse de verilmese de iş kurulur; bildirim gösterilmeden önce izin yeniden denetlenir.
-        CounterWorker.schedule(this)
+        MobileWorker.schedule(this)
+        checkInbox()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -107,8 +117,12 @@ class MainActivity : AppCompatActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        setIntent(intent)
         val link = intent.dataString ?: return
-        if (UrlPolicy.classify(link) == LinkTarget.APP) webView.loadUrl(UrlPolicy.toHttps(link))
+        if (UrlPolicy.classify(link) == LinkTarget.APP) {
+            errorView.visibility = View.GONE
+            webView.loadUrl(UrlPolicy.toHttps(link))
+        }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -116,9 +130,93 @@ class MainActivity : AppCompatActivity() {
         webView.saveState(outState)
     }
 
+    override fun onResume() {
+        super.onResume()
+        resumed = true
+        MobileWorker.schedule(this)
+        checkInbox()
+        periodicCheck?.cancel()
+        periodicCheck = lifecycleScope.launch {
+            while (isActive) {
+                delay(20_000L)
+                if (MobileSync.status(this@MainActivity) == "periodic") checkInbox()
+            }
+        }
+    }
+
     override fun onPause() {
+        resumed = false
+        MobileSync.visiblePath = null
+        periodicCheck?.cancel()
         super.onPause()
         CookieManager.getInstance().flush()
+    }
+
+    fun checkInbox() {
+        if (resumed) MobileSync.visiblePath = webView.url?.let { Uri.parse(it).path }
+        inboxJob?.cancel()
+        inboxJob = lifecycleScope.launch {
+            delay(300)
+            val result = MobileSync.refresh(applicationContext)
+            refreshControls()
+            val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
+            if (result == SyncResult.OK && resumed && trustedPage && !isFinishing &&
+                MobileSync.status(this@MainActivity) == "periodic" && !Push.configured(this@MainActivity) &&
+                !prefs.getBoolean("live_offered", false)) {
+                prefs.edit().putBoolean("live_offered", true).apply()
+                showNotificationSettings()
+            }
+        }
+    }
+
+    private fun refreshControls() {
+        if (trustedPage && !isDestroyed) webView.evaluateJavascript(
+            "window.dispatchEvent(new Event('probuddy:notifications'))", null)
+    }
+
+    fun systemSettings() {
+        val settings = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+        } else Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))
+        try { startActivity(settings) } catch (_: ActivityNotFoundException) {
+            Toast.makeText(this, "Telefon ayarlarından ProBuddy’yi seç.", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    fun showNotificationSettings() {
+        if (!Notifications.canPost(this)) {
+            if (Build.VERSION.SDK_INT >= 33 && shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)) {
+                notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+            } else systemSettings()
+            return
+        }
+        val active = LiveService.running
+        val push = MobileSync.status(this) == "push"
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Telefon bildirimleri")
+            .setMessage(when {
+                active -> "Canlı bağlantı açık. Durdurursan telefonun düzenli aralıklarla kontrol etmeye devam eder."
+                push -> "Hızlı bildirimler açık. Mesaj, proje ve hesap bildirimlerinin sesini Android ayarlarından ayrı ayrı seçebilirsin."
+                else -> "Mesaj ve ekip davetlerini daha hızlı almak ister misin? Canlı bildirimler açıkken ProBuddy arka planda bağlı kalır. Bu seçenek pil ve mobil veri kullanır. Durum çubuğundan durdurabilirsin. Kapalıyken telefonun belirli aralıklarla kontrol eder."
+            })
+            .setNeutralButton("Android ayarları") { _, _ -> systemSettings() }
+            .setNegativeButton("Kapat", null)
+        if (!push || active) dialog.setPositiveButton(if (active) "Durdur" else "Canlı bildirimleri aç") { _, _ ->
+            if (active) LiveService.stop(this) else runCatching { LiveService.start(this) }.onFailure {
+                Toast.makeText(this, "Bağlantı başlatılamadı.", Toast.LENGTH_LONG).show()
+            }
+            checkInbox()
+        }
+        dialog.show()
+    }
+
+    fun shareCurrentPage() {
+        val link = UrlPolicy.shareable(webView.url ?: return) ?: return
+        val send = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_TEXT, link)
+        }
+        startActivity(Intent.createChooser(send, "ProBuddy bağlantısını paylaş"))
     }
 
     override fun onDestroy() {
@@ -175,14 +273,12 @@ class MainActivity : AppCompatActivity() {
 
     private fun askNotificationPermissionOnce() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
-            CounterWorker.schedule(this)
             return
         }
         val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
         val granted = ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) ==
             PackageManager.PERMISSION_GRANTED
         if (granted || prefs.getBoolean(KEY_ASKED_NOTIFICATIONS, false)) {
-            CounterWorker.schedule(this)
             return
         }
         prefs.edit().putBoolean(KEY_ASKED_NOTIFICATIONS, true).apply()
@@ -194,8 +290,9 @@ class MainActivity : AppCompatActivity() {
     private inner class AppWebViewClient : WebViewClient() {
         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
             val url = request.url.toString()
+            if (!request.isForMainFrame) return true
             return when (UrlPolicy.classify(url)) {
-                LinkTarget.APP -> if (url.startsWith("http://", ignoreCase = true)) {
+                LinkTarget.APP -> if (url != UrlPolicy.toHttps(url)) {
                     view.loadUrl(UrlPolicy.toHttps(url))
                     true
                 } else {
@@ -217,6 +314,7 @@ class MainActivity : AppCompatActivity() {
             firstPageShown = true
             swipe.isRefreshing = false
             CookieManager.getInstance().flush()
+            checkInbox()
         }
 
         override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {

@@ -13,9 +13,9 @@ export const config = {
   // - /api/verification: Node middleware'i gövdeyi kopyalar ve varsayılan 10 MB sınırında keser; bu,
   //   MAX_DOCUMENT_BYTES'a eşit olduğu için sınıra yakın belgeler bozuk multipart'a dönüşürdü.
   // - /api/avatar, /api/project-images: herkese açık, önbelleğe alınan yanıtlara Set-Cookie eklenmemeli.
-  // İki rota da oturumu kendisi okur (getCurrentUser).
+  // Mobil arka plan istekleri oturumu doğrular, kullanıcı yokken giriş süresini uzatmaz.
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|icon.svg|icon.png|apple-icon.png|opengraph-image|manifest.webmanifest|robots.txt|sitemap.xml|api/avatar|api/project-images|api/verification).*)",
+    "/((?!_next/static|_next/image|favicon.ico|icon.svg|icon.png|apple-icon.png|opengraph-image|manifest.webmanifest|robots.txt|sitemap.xml|api/avatar|api/project-images|api/verification|api/me/mobile).*)",
   ],
 };
 

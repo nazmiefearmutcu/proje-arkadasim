@@ -16,22 +16,33 @@ enum class LinkTarget {
 
 /** Saf bağlantı kuralları (Android sınıfı kullanmaz; birim testleri JVM'de çalışır). */
 object UrlPolicy {
-    private val blockedSchemes = setOf("javascript", "file", "content", "data", "blob", "about")
+    private val externalSchemes = setOf("mailto", "tel", "sms", "geo", "market", "intent", "otpauth")
 
     fun classify(url: String): LinkTarget {
         val uri = runCatching { URI(url.trim()) }.getOrNull() ?: return LinkTarget.BLOCKED
         val scheme = uri.scheme?.lowercase() ?: return LinkTarget.BLOCKED
         return when {
-            scheme == "https" || scheme == "http" ->
-                if (uri.host?.lowercase() in SiteConfig.APP_HOSTS) LinkTarget.APP else LinkTarget.EXTERNAL
-            scheme in blockedSchemes -> LinkTarget.BLOCKED
-            else -> LinkTarget.EXTERNAL
+            scheme == "https" || scheme == "http" -> when {
+                uri.host == null || uri.rawUserInfo != null -> LinkTarget.BLOCKED
+                uri.host.lowercase() !in SiteConfig.APP_HOSTS -> LinkTarget.EXTERNAL
+                uri.port == -1 || (scheme == "https" && uri.port == 443) -> LinkTarget.APP
+                else -> LinkTarget.BLOCKED
+            }
+            scheme in externalSchemes -> LinkTarget.EXTERNAL
+            else -> LinkTarget.BLOCKED
         }
     }
 
     /** ProBuddy adresini https'e çevirir (uygulama düz http trafiğine izin vermez). */
     fun toHttps(url: String): String =
         if (url.startsWith("http://", ignoreCase = true)) "https://" + url.substring("http://".length) else url
+
+    fun shareable(url: String): String? {
+        if (classify(url) != LinkTarget.APP) return null
+        val path = URI(url).rawPath ?: return null
+        return if (path.matches(Regex("/(projeler|u)/[A-Za-z0-9_.-]{1,100}")) &&
+            path.substringAfterLast('/') !in setOf(".", "..")) "https://projearkadasim.com.tr" + path else null
+    }
 
     /** Açılışta yüklenecek sayfa: geçerli bir ProBuddy bağlantısıyla açıldıysa o, yoksa ana sayfa. */
     fun initialUrl(link: String?): String =

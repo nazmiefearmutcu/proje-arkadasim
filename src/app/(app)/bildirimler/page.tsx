@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ButtonLink } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
+import { PhoneNotifications } from "@/components/mobile/mobile-tools";
 import { focusRing } from "@/components/ui/styles";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { requireUser } from "@/lib/auth/guards";
@@ -106,6 +107,7 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
         }
       />
 
+      <PhoneNotifications />
       {items.length === 0 ? (
         <EmptyState
           title="Henüz bildirimin yok."

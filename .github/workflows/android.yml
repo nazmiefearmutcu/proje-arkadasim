@@ -34,7 +34,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
 
       - id: version
-        run: echo "name=1.0.${{ github.run_number }}" >> "$GITHUB_OUTPUT"
+        run: echo "name=1.1.${{ github.run_number }}" >> "$GITHUB_OUTPUT"
 
       - name: İmza anahtarı
         env:
@@ -134,6 +134,10 @@ jobs:
           SHA="$(cut -d' ' -f1 probuddy.apk.sha256)"
           {
             echo "ProBuddy Android uygulaması ${VERSION}."
+            echo
+            echo "Yeni mesaj, ekip daveti ve hesap etkinliği için ayrı bildirim kanalları. Bildirimler ekranından test edebilir, bağlantı seçeneklerini değiştirebilirsin."
+            echo
+            echo "Panda simgesine basılı tutarak kısayollara ulaşabilir, proje ve profilleri telefonundan paylaşabilirsin."
             echo
             echo "Kurulum ve indirme: https://projearkadasim.com.tr/uygulama"
             echo

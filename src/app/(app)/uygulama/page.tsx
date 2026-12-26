@@ -1,11 +1,10 @@
 import Image from "next/image";
-import { Bell, Camera, Download, Link2, Smartphone } from "lucide-react";
+import { Bell, Camera, Link2, Smartphone, Share2 } from "lucide-react";
 import pandaMark from "@/assets/brand/panda-mark.png";
-import { buttonClasses } from "@/components/ui/button";
+import { DownloadButton } from "@/components/mobile/mobile-tools";
 import { Card } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import { ANDROID_APP } from "@/config/mobile-app";
-import { cn } from "@/lib/cn";
 import { latestAndroidRelease } from "@/lib/mobile-release";
 
 export const metadata = {
@@ -14,8 +13,9 @@ export const metadata = {
 };
 
 const FEATURES = [
-  { icon: Smartphone, text: "Sitedeki her şey: projeler, başvurular, mesajlar, belge doğrulama ve ayarlar." },
-  { icon: Bell, text: "Yeni mesaj, mesaj isteği, davet ve bildirimlerde telefon bildirimi." },
+  { icon: Smartphone, text: "Panda simgesine basılı tutup mesajlarına, projelere veya bildirimlerine git." },
+  { icon: Bell, text: "Mesaj, başvuru ve ekip davetlerini ayrı ayrı yönet. Bildirime dokununca ilgili ekran açılır." },
+  { icon: Share2, text: "Bir projenin veya profilin bağlantısını telefonundaki uygulamalarla paylaş." },
   { icon: Camera, text: "Belgeni ya da proje görselini kamerayla çekip doğrudan yükle." },
   { icon: Link2, text: "Paylaşılan ProBuddy bağlantıları doğrudan uygulamada açılır." },
 ];
@@ -39,7 +39,7 @@ export default async function Page() {
     <>
       <PageHeader
         title="ProBuddy Android uygulaması"
-        description="Projeleri, başvuruları ve mesajları cebinden takip et; yeni bir şey olunca bildirim al."
+        description="Sadece Android için. Mesajlarını, ekip davetlerini ve başvurularını telefonundan takip et."
       />
       <div className="flex flex-col gap-4">
         <Card className="flex flex-col gap-5 p-5 sm:flex-row sm:items-center">
@@ -52,13 +52,7 @@ export default async function Page() {
               <p className="t-meta text-ink-3">{details.join(" · ")}</p>
             </div>
           </div>
-          <a
-            href={ANDROID_APP.downloadPath}
-            className={cn(buttonClasses("primary", "md"), "h-12 w-full gap-2 text-[16px] sm:w-auto sm:px-6")}
-          >
-            <Download aria-hidden="true" className="size-5" />
-            Uygulamayı indir
-          </a>
+          <DownloadButton />
         </Card>
 
         <Card className="flex flex-col gap-3 p-5">
@@ -76,14 +70,15 @@ export default async function Page() {
         <Card className="flex flex-col gap-3 p-5">
           <h2 className="t-section text-ink">Nasıl kurulur</h2>
           <ol className="flex list-decimal flex-col gap-2 pl-5 t-body text-ink-2">
-            <li>Telefonunda &quot;Uygulamayı indir&quot;e dokun.</li>
+            <li>Android telefonunda indirme düğmesine dokun.</li>
             <li>İndirme bitince bildirimden ya da İndirilenler klasöründen probuddy.apk dosyasını aç.</li>
             <li>Telefon izin isterse &quot;Bu kaynaktan izin ver&quot; seçeneğini aç ve geri dön.</li>
-            <li>&quot;Yükle&quot;ye dokun. Kurulunca ProBuddy simgesi ana ekranında olur.</li>
+            <li>Yükle’ye dokun. Kurulumdan sonra tarayıcıya verdiğin yükleme iznini kapatabilirsin.</li>
+            <li>ProBuddy’yi aç, bildirim iznini ver ve hesabına gir. Bildirimler sayfasından bir deneme bildirimi gönderebilirsin.</li>
           </ol>
           <p className="t-meta t-prose text-ink-3">
-            Uygulama henüz Google Play&apos;de değil; dosya doğrudan bu sayfadan iner. Yeni sürüm çıkınca aynı şekilde
-            indirip kurman yeterli: hesabın ve oturumun yerinde kalır.
+            APK doğrudan dağıtılıyor. Güncellemek için eski uygulamayı silmeden yeni sürümü yükle.
+            Pil tasarrufu ve bağlantı durumuna göre bildirimler gecikebilir.
           </p>
           {release?.sha256 ? (
             <p className="t-meta text-ink-3">

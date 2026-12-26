@@ -36,3 +36,14 @@ export function androidIntentUrl(location: { host: string; pathname: string; sea
 export function isAndroidBrowser(userAgent: string): boolean {
   return /Android/i.test(userAgent) && !userAgent.includes(ANDROID_APP.userAgentMarker);
 }
+
+export type MobileAudience = "android" | "other" | null;
+
+/** iPadOS masaüstü kimliğiyle de gelebilir. Dokunmatik Windows dizüstülerini telefon sayma. */
+export function mobileAudience(ua: string, touches = 0, mobileHint = false): MobileAudience {
+  if (ua.includes(ANDROID_APP.userAgentMarker)) return null;
+  if (/Windows Phone|IEMobile/i.test(ua)) return "other";
+  if (isAndroidBrowser(ua)) return "android";
+  if (mobileHint || /iPhone|iPod|iPad|Mobile|webOS|BlackBerry|Opera Mini|Silk\/|Tablet|Kindle/i.test(ua)) return "other";
+  return /Macintosh/i.test(ua) && touches > 1 ? "other" : null;
+}

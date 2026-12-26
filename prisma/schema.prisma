@@ -89,6 +89,9 @@ model Session {
   expiresAt DateTime
   createdAt DateTime @default(now())
   userAgent String?
+  // Telefon aboneliği oturuma bağlıdır. Çıkışta ve oturum iptalinde aynı anda silinir.
+  mobileSince DateTime?
+  mobileToken String? @unique
 }
 
 model PasswordResetToken {

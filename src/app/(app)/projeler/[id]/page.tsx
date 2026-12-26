@@ -13,6 +13,7 @@ import { VerifiedLine } from "@/components/common/verified-stamp";
 import { OwnerPanel } from "@/components/projects/owner-panel";
 import { ProjectGallery } from "@/components/projects/project-gallery";
 import { ProjectActions, type ProjectViewerState } from "@/components/projects/project-actions";
+import { PhoneShare } from "@/components/mobile/mobile-tools";
 import { getCurrentUser } from "@/lib/auth/guards";
 import { cn } from "@/lib/cn";
 import { displayName } from "@/lib/display-name";
@@ -124,6 +125,7 @@ export default async function Page({
             </div>
 
             <h1 className="t-page text-ink">{project.title}</h1>
+            <PhoneShare label="Projeyi paylaş" />
 
             <div className="flex flex-wrap gap-x-4 gap-y-1 text-[13px] leading-[1.4] font-[550] text-ink-2">
               <span>{labelOf(CATEGORIES, project.category)}</span>

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { PhoneShare } from "@/components/mobile/mobile-tools";
 import { notFound } from "next/navigation";
 import { DisciplineChip } from "@/components/common/discipline-chip";
 import { ProjectCard } from "@/components/common/project-card";
@@ -67,6 +68,7 @@ export default async function Page({ params }: { params: Promise<{ username: str
         />
         <div className="flex flex-col gap-2">
           <h1 className="t-page text-ink">{name}</h1>
+          <PhoneShare label="Profili paylaş" />
           {isVerified ? <VerifiedStamp size="lg" academicStatus={person.academicStatus} /> : null}
         </div>
 

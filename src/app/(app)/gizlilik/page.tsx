@@ -47,6 +47,20 @@ export default function Page() {
         </p>
       </LegalSection>
 
+      <LegalSection title="Android bildirimleri">
+        <p>
+          Bildirim izni verirsen uygulama oturumun açıkken yeni etkinlikleri kontrol eder. Hızlı bildirim için
+          Google Firebase Cloud Messaging kullanılabildiğinde cihazın bildirim belirteci oturumuna bağlanır.
+          Google’a yalnızca güncelleme sinyali gider. Mesaj içeriği, adlar ve belge bilgileri bu sinyalde yer almaz.
+          Ayrıntıları telefonun doğrudan ProBuddy’den alır.
+        </p>
+        <p>
+          Android ayarlarından izni kapatabilirsin. Uygulama bunu algıladığında bildirim kaydını kaldırır.
+          Çıkış yaptığında ilgili oturuma bağlı kayıt silinir. Canlı bağlantıyı etkinleştirirsen
+          telefonun sunucuya bağlı kalır ve durum çubuğundan bağlantıyı durdurabilirsin.
+        </p>
+      </LegalSection>
+
       <LegalSection title="Çerezler">
         <p>
           Platform yalnızca zorunlu bir oturum çerezi kullanır. Ayrıntılar{" "}

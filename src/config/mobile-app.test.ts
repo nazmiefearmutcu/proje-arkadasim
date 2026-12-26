@@ -1,6 +1,21 @@
 import { describe, expect, it } from "vitest";
 import { parseAndroidRelease } from "@/lib/mobile-release";
-import { ANDROID_APP, androidApkUrl, androidIntentUrl, isAndroidBrowser } from "./mobile-app";
+import { ANDROID_APP, androidApkUrl, androidIntentUrl, isAndroidBrowser, mobileAudience } from "./mobile-app";
+
+describe("mobil uygulama önerisi", () => {
+  it("telefonu, tableti ve masaüstü kimliği kullanan iPad'i ayırır", () => {
+    expect(mobileAudience(CHROME_ANDROID)).toBe("android");
+    expect(mobileAudience("iPhone Mobile Safari")).toBe("other");
+    expect(mobileAudience("iPad Safari")).toBe("other");
+    expect(mobileAudience("Macintosh Safari", 5)).toBe("other");
+    expect(mobileAudience("Windows Phone Android")).toBe("other");
+    expect(mobileAudience("Mobile", 1)).toBe("other");
+    expect(mobileAudience("Unknown", 0, true)).toBe("other");
+    expect(mobileAudience("Macintosh Safari", 0)).toBeNull();
+    expect(mobileAudience("Windows NT 10.0", 10)).toBeNull();
+    expect(mobileAudience(CHROME_ANDROID + " ProBuddyAndroid/1.1.2", 5, true)).toBeNull();
+  });
+});
 
 const CHROME_ANDROID =
   "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36";

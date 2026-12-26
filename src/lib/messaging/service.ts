@@ -1,6 +1,7 @@
 import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { notify } from "@/lib/notify";
+import { wakeAfterCommit } from "@/lib/mobile/delivery";
 import { canMessageDirectly, isBlockedEitherWay } from "@/lib/permissions";
 import { rateLimit, LIMITS } from "@/lib/rate-limit";
 import { fail, ok, type ActionResult } from "@/lib/action-result";
@@ -183,6 +184,8 @@ export async function startConversation(
       actorId: senderId,
       conversationId,
     });
+  } else {
+    wakeAfterCommit(recipient.id);
   }
 
   return ok({ conversationId });
@@ -232,6 +235,7 @@ async function deliver(senderId: string, conversationId: string, text: string): 
   }
 
   const message = await writeMessage(conversation.id, senderId, text, new Date());
+  wakeAfterCommit(otherId);
   return ok(message);
 }
 

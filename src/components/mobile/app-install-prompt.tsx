@@ -1,108 +1,106 @@
 "use client";
 
 import Image from "next/image";
+import { X } from "lucide-react";
 import { usePathname } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import pandaMark from "@/assets/brand/panda-mark.png";
 import { buttonClasses } from "@/components/ui/button";
 import { focusRing } from "@/components/ui/styles";
-import { ANDROID_APP, androidIntentUrl, isAndroidBrowser } from "@/config/mobile-app";
+import { ANDROID_APP, androidIntentUrl, mobileAudience, type MobileAudience } from "@/config/mobile-app";
+import { androidBridge } from "@/lib/mobile-bridge";
 import { cn } from "@/lib/cn";
 
 const STORAGE_KEY = "pa-app-prompt-dismissed-at";
-/** Kapatılınca bu kadar gün gösterilmez. */
-const SNOOZE_DAYS = 3;
-/** Sayfa açıldıktan sonra balonun çıkma gecikmesi (ilk çizimi geciktirmesin). */
-const SHOW_DELAY_MS = 1200;
-const DAY_MS = 24 * 60 * 60 * 1000;
+const SNOOZE_MS = 3 * 24 * 60 * 60 * 1000;
 
-function snoozedUntil(): number {
+function snoozed(): boolean {
   try {
-    return Number(window.localStorage.getItem(STORAGE_KEY) ?? 0) + SNOOZE_DAYS * DAY_MS;
+    const when = Number(localStorage.getItem(STORAGE_KEY));
+    return when > 0 && when <= Date.now() && Date.now() - when < SNOOZE_MS;
   } catch {
-    return 0;
+    return false;
   }
 }
 
-/**
- * Android telefondan siteye girenlere alttan açılan "uygulamada aç" balonu. Uygulama yüklüyse aynı sayfa
- * uygulamada açılır, değilse indirme sayfasına gidilir. "Mobil siteden devam et" ile kapanır ve 3 gün
- * gösterilmez. Uygulamanın içinde (WebView), indirme sayfasında ve masaüstünde hiç görünmez.
- */
+/** Odak çalmayan kart. Android dışındaki tarayıcılara APK ya da Android intent bağlantısı sunulmaz. */
 export function AppInstallPrompt() {
-  const pathname = usePathname();
-  const [href, setHref] = useState<string | null>(null);
-  const openRef = useRef<HTMLAnchorElement>(null);
+  const path = usePathname();
+  const [prompt, setPrompt] = useState<{ path: string; audience: MobileAudience; intent: string } | null>(null);
+  const [dismissed, setDismissed] = useState(false);
+  const [typing, setTyping] = useState(false);
 
   const dismiss = useCallback(() => {
+    setDismissed(true);
     try {
-      window.localStorage.setItem(STORAGE_KEY, String(Date.now()));
+      localStorage.setItem(STORAGE_KEY, String(Date.now()));
     } catch {
-      // Depolama kapalıysa balon bu sayfa için kapanır, sonraki ziyarette yine çıkar.
+      // Gezinme sırasında bellek içindeki seçim korunur.
     }
-    setHref(null);
   }, []);
 
   useEffect(() => {
-    if (pathname.startsWith(ANDROID_APP.pagePath) || pathname.startsWith("/indir")) return;
-    if (!isAndroidBrowser(navigator.userAgent) || Date.now() < snoozedUntil()) return;
-    const timer = setTimeout(() => setHref(androidIntentUrl(window.location)), SHOW_DELAY_MS);
-    return () => clearTimeout(timer);
-  }, [pathname]);
-
-  useEffect(() => {
-    if (!href) return;
-    openRef.current?.focus();
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") dismiss();
+    const bridge = androidBridge();
+    if (bridge) {
+      bridge.refreshSession?.();
+      return;
+    }
+    if (dismissed || path === ANDROID_APP.pagePath || path.startsWith("/indir") || snoozed()) return;
+    const nav = navigator as Navigator & { userAgentData?: { mobile?: boolean } };
+    const audience = mobileAudience(nav.userAgent, nav.maxTouchPoints, nav.userAgentData?.mobile);
+    if (!audience) return;
+    const syncFocus = () => setTyping(!!document.activeElement?.matches("input, textarea, select, [contenteditable=true]"));
+    const onEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !document.querySelector("dialog[open]")) dismiss();
     };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [href, dismiss]);
+    const timer = window.setTimeout(() => {
+      syncFocus();
+      setPrompt({ path, audience, intent: androidIntentUrl(window.location) });
+      document.addEventListener("keydown", onEscape);
+      document.addEventListener("focusin", syncFocus);
+      document.addEventListener("focusout", syncFocus);
+    }, 1100);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("keydown", onEscape);
+      document.removeEventListener("focusin", syncFocus);
+      document.removeEventListener("focusout", syncFocus);
+    };
+  }, [path, dismissed, dismiss]);
 
-  if (!href) return null;
+  if (!prompt || prompt.path !== path || typing || dismissed) return null;
+  const android = prompt.audience === "android";
   return (
-    <div className="fixed inset-0 z-50 flex items-end print:hidden">
-      <button
-        type="button"
-        aria-label="Kapat ve mobil siteden devam et"
-        tabIndex={-1}
-        onClick={dismiss}
-        className="absolute inset-0 bg-scrim"
-      />
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="app-prompt-title"
-        aria-describedby="app-prompt-text"
-        className="relative w-full rounded-t-[18px] bg-surface px-5 pt-3 pb-[calc(20px+env(safe-area-inset-bottom))] shadow-sheet"
-      >
-        <div aria-hidden="true" className="mx-auto mb-4 h-1 w-10 rounded-full bg-line" />
-        <div className="flex items-center gap-4">
-          <div className="flex size-16 shrink-0 items-center justify-center rounded-[16px] border border-line bg-white">
-            <Image src={pandaMark} alt="" className="h-11 w-auto" sizes="48px" />
-          </div>
-          <div className="flex min-w-0 flex-col gap-0.5">
-            <p id="app-prompt-title" className="font-display text-[19px] leading-tight font-[700] text-ink">
-              ProBuddy uygulaması
-            </p>
-            <p className="t-meta text-ink-3">Ücretsiz · Android</p>
-          </div>
+    <aside
+      aria-label="ProBuddy Android uygulaması"
+      className="fixed inset-x-2 bottom-[calc(76px+env(safe-area-inset-bottom))] z-40 mx-auto max-h-[70dvh] max-w-[430px] overflow-y-auto rounded-[18px] border border-line bg-surface p-4 shadow-sheet lg:bottom-5 print:hidden"
+    >
+      <button type="button" onClick={dismiss} aria-label="Uygulama önerisini kapat"
+        className={cn("absolute top-1 right-1 grid size-11 place-items-center rounded-full text-ink-2", focusRing)}>
+        <X aria-hidden="true" className="size-5" />
+      </button>
+      <div className="flex items-center gap-3 pr-7">
+        <Image src={pandaMark} alt="" className="h-14 w-14 shrink-0 object-contain" sizes="56px" />
+        <div>
+          <h2 className="font-display text-[18px] leading-tight font-bold text-ink">ProBuddy cebinde</h2>
+          <p className="mt-1 text-[14px] font-semibold text-ink-2">Sadece Android için</p>
         </div>
-        <p id="app-prompt-text" className="mt-4 t-body text-ink-2">
-          Projeleri, başvuruları ve mesajları uygulamadan takip et; yeni mesaj gelince bildirim al.
-        </p>
-        <a ref={openRef} href={href} className={cn(buttonClasses("primary", "md"), "mt-5 h-12 w-full text-[16px]")}>
-          Uygulamada aç
-        </a>
-        <button
-          type="button"
-          onClick={dismiss}
-          className={cn("mt-2 flex min-h-11 w-full items-center justify-center rounded-control t-label text-ink-2", focusRing)}
-        >
-          Mobil siteden devam et
-        </button>
       </div>
-    </div>
+      <p className="mt-3 text-[14px] leading-5 text-ink-2">
+        {android
+          ? "Yeni mesajları, ekip davetlerini ve başvuru sonuçlarını telefonunda bildirim olarak al."
+          : "Android uygulamasında mesaj ve ekip davetleri için bildirim alabilirsin. Bu cihazda mobil siteden devam edebilirsin."}
+      </p>
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <a href={ANDROID_APP.pagePath} onClick={dismiss} className={buttonClasses(android ? "primary" : "ghost", "md", "grow px-2")}>
+          {android ? "APK’yı indir" : "Uygulamayı incele"}
+        </a>
+        {android ? (
+          <a href={prompt.intent} className={buttonClasses("secondary", "md", "grow px-2")}>Uygulamada aç</a>
+        ) : (
+          <button type="button" onClick={dismiss} className={buttonClasses("primary", "md", "grow px-2")}>Sitede devam et</button>
+        )}
+      </div>
+    </aside>
   );
 }

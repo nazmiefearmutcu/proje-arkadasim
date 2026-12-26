@@ -12,6 +12,7 @@
     <string name="save_failed">Dosya kaydedilemedi.</string>
     <string name="copied">Panoya kopyalandı</string>
     <string name="download_unsupported">Bu dosya uygulamadan indirilemiyor.</string>
-    <string name="notification_channel">Mesajlar ve bildirimler</string>
-    <string name="notification_channel_description">Yeni mesaj, mesaj isteği, proje daveti ve bildirimler</string>
+    <string name="messages">Mesajlar</string>
+    <string name="projects">Projeler</string>
+    <string name="notices">Bildirimler</string>
 </resources>

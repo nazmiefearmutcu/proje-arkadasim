@@ -4,7 +4,6 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.webkit.JavascriptInterface
 import android.widget.Toast
-import androidx.appcompat.app.AppCompatActivity
 
 /**
  * Sitenin çağırdığı köprü (window.ProBuddyAndroid). WebView blob indirmesini ve bazı sürümlerde pano API'sini
@@ -12,9 +11,33 @@ import androidx.appcompat.app.AppCompatActivity
  * sayfası açıkken çalışır; başka bir adres yüklenmişse hiçbir şey yapmaz.
  */
 class WebBridge(
-    private val activity: AppCompatActivity,
+    private val activity: MainActivity,
     private val isTrustedPage: () -> Boolean,
 ) {
+    private fun onPage(block: () -> Unit) {
+        if (!isTrustedPage()) return
+        activity.runOnUiThread {
+            if (!activity.isDestroyed && !activity.isFinishing && isTrustedPage()) block()
+        }
+    }
+
+    @JavascriptInterface
+    fun notificationStatus(): String = if (isTrustedPage()) MobileSync.status(activity) else ""
+
+    @JavascriptInterface
+    fun notificationSettings() = onPage { activity.showNotificationSettings() }
+
+    @JavascriptInterface
+    fun testNotification() = onPage {
+        if (!Notifications.test(activity)) activity.systemSettings()
+    }
+
+    @JavascriptInterface
+    fun refreshSession() = onPage { activity.checkInbox() }
+
+    @JavascriptInterface
+    fun sharePage() = onPage { activity.shareCurrentPage() }
+
     @JavascriptInterface
     fun saveText(fileName: String, content: String) {
         if (!isTrustedPage() || content.length > MAX_TEXT_LENGTH) return

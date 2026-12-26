@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools" tools:targetApi="25">
+    <shortcut android:shortcutId="messages" android:shortcutShortLabel="@string/messages" android:icon="@drawable/ic_messages">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="tr.com.projearkadasim"
+            android:targetClass="tr.com.projearkadasim.MainActivity" android:data="https://projearkadasim.com.tr/mesajlar" />
+    </shortcut>
+    <shortcut android:shortcutId="projects" android:shortcutShortLabel="@string/projects" android:icon="@drawable/ic_projects">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="tr.com.projearkadasim"
+            android:targetClass="tr.com.projearkadasim.MainActivity" android:data="https://projearkadasim.com.tr/projeler" />
+    </shortcut>
+    <shortcut android:shortcutId="notices" android:shortcutShortLabel="@string/notices" android:icon="@drawable/ic_notices">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="tr.com.projearkadasim"
+            android:targetClass="tr.com.projearkadasim.MainActivity" android:data="https://projearkadasim.com.tr/bildirimler" />
+    </shortcut>
+</shortcuts>

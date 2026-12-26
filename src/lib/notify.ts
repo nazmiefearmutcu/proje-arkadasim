@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { wakeAfterCommit } from "@/lib/mobile/delivery";
 import { isBlockedEitherWay } from "@/lib/permissions";
 
 export type NotificationType =
@@ -37,6 +38,7 @@ function rowFor(userId: string, payload: NotifyPayload) {
     projectId: payload.projectId ?? null,
     conversationId: payload.conversationId ?? null,
     dataJson: JSON.stringify(payload.data ?? {}),
+    createdAt: new Date(),
   };
 }
 
@@ -50,6 +52,7 @@ export async function notify(input: NotifyInput): Promise<void> {
   if (payload.actorId && (await isBlockedEitherWay(userId, payload.actorId))) return;
 
   await db.notification.create({ data: rowFor(userId, payload) });
+  wakeAfterCommit(userId);
 }
 
 /**
@@ -83,4 +86,5 @@ export async function notifyMany(userIds: string[], input: NotifyPayload): Promi
   await db.notification.createMany({
     data: recipients.map((id) => rowFor(id, input)),
   });
+  wakeAfterCommit(...recipients);
 }

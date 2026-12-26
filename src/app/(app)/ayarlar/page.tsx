@@ -13,6 +13,7 @@ import { DeleteAccountForm } from "./delete-account-form";
 import { PasswordForm } from "./password-form";
 import { ProfileForm } from "./profile-form";
 import { TwoFactorPanel } from "./two-factor-panel";
+import { PhoneNotifications } from "@/components/mobile/mobile-tools";
 import { isTwoFactorConfigured } from "@/lib/auth/two-factor/secret-box";
 import { getTwoFactorStatus } from "@/lib/auth/two-factor/service";
 
@@ -43,6 +44,7 @@ export default async function Page() {
     <>
       <PageHeader title="Ayarlar" description="Profilini, şifreni ve verilerini buradan yönetirsin." />
 
+      <PhoneNotifications />
       <nav aria-label="Ayarlar bölümleri" className="mb-4">
         <ul className="flex flex-wrap gap-2">
           {SECTIONS.map((section) => (

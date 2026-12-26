@@ -6,6 +6,11 @@ export interface ProBuddyAndroidBridge {
   saveText(fileName: string, content: string): void;
   /** Metni panoya kopyalar. */
   copyText(content: string): void;
+  notificationStatus?(): string;
+  notificationSettings?(): void;
+  testNotification?(): void;
+  refreshSession?(): void;
+  sharePage?(): void;
 }
 
 export function androidBridge(): ProBuddyAndroidBridge | null {
