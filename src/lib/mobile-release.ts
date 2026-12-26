@@ -35,7 +35,7 @@ export async function latestAndroidRelease(): Promise<AndroidRelease | null> {
   try {
     const response = await fetch(ANDROID_APP.releasesApi, {
       headers: { Accept: "application/vnd.github+json", "User-Agent": "ProBuddy-Site" },
-      next: { revalidate: 3600 },
+      next: { revalidate: 120 },
       signal: AbortSignal.timeout(4000),
     });
     if (!response.ok) return null;

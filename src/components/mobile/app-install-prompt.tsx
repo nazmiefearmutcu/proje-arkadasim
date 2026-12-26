@@ -4,6 +4,7 @@ import Image from "next/image";
 import { X } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import pandaMark from "@/assets/brand/panda-mark.png";
 import { buttonClasses } from "@/components/ui/button";
 import { focusRing } from "@/components/ui/styles";
@@ -59,7 +60,7 @@ export function AppInstallPrompt() {
       document.addEventListener("keydown", onEscape);
       document.addEventListener("focusin", syncFocus);
       document.addEventListener("focusout", syncFocus);
-    }, 1100);
+    }, document.getElementById("auth-app-prompt") ? 0 : 1100);
     return () => {
       clearTimeout(timer);
       document.removeEventListener("keydown", onEscape);
@@ -68,8 +69,23 @@ export function AppInstallPrompt() {
     };
   }, [path, dismissed, dismiss]);
 
-  if (!prompt || prompt.path !== path || typing || dismissed) return null;
+  if (!prompt || prompt.path !== path || dismissed) return null;
   const android = prompt.audience === "android";
+  const authSlot = document.getElementById("auth-app-prompt");
+  if (authSlot) return createPortal(
+    <aside aria-label="ProBuddy Android uygulaması"
+      className="mb-5 flex items-center gap-2 rounded-[12px] border border-line bg-surface py-2 pl-3 print:hidden">
+      <Image src={pandaMark} alt="" sizes="36px" className="size-9 shrink-0 object-contain" />
+      <a href={ANDROID_APP.pagePath} onClick={dismiss} className={cn("min-w-0 flex-1 py-1 text-[14px] leading-5", focusRing)}>
+        <strong className="block text-ink">{android ? "Uygulamayı indir" : "ProBuddy uygulaması"}</strong>
+        <span className="text-ink-2">Sadece Android için</span>
+      </a>
+      <button type="button" onClick={dismiss} aria-label="Uygulama önerisini kapat"
+        className={cn("grid size-11 place-items-center rounded-full text-ink-2", focusRing)}>
+        <X aria-hidden="true" className="size-5" />
+      </button>
+    </aside>, authSlot);
+  if (typing) return null;
   return (
     <aside
       aria-label="ProBuddy Android uygulaması"
@@ -92,7 +108,8 @@ export function AppInstallPrompt() {
           : "Android uygulamasında mesaj ve ekip davetleri için bildirim alabilirsin. Bu cihazda mobil siteden devam edebilirsin."}
       </p>
       <div className="mt-3 flex flex-wrap items-center gap-2">
-        <a href={ANDROID_APP.pagePath} onClick={dismiss} className={buttonClasses(android ? "primary" : "ghost", "md", "grow px-2")}>
+        <a href={android ? ANDROID_APP.downloadPath : ANDROID_APP.pagePath} onClick={dismiss}
+          className={buttonClasses(android ? "primary" : "ghost", "md", "grow px-2")}>
           {android ? "APK’yı indir" : "Uygulamayı incele"}
         </a>
         {android ? (

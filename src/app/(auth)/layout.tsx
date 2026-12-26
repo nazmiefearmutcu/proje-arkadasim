@@ -9,7 +9,10 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
       <Link href="/" className={`self-start rounded-control py-2 ${focusRing}`}>
         <Logo onLight className="text-ink" />
       </Link>
-      <main className="flex flex-col">{children}</main>
+      <main className="flex flex-col">
+        <div id="auth-app-prompt" />
+        {children}
+      </main>
     </div>
   );
 }
