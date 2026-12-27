@@ -19,8 +19,8 @@ android {
         targetSdk = 36
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // CI her derlemede artırır (-PversionCode=<çalıştırma no>): Android yalnız daha büyük sürümün üstüne kurar.
-        versionCode = (findProperty("versionCode") as String?)?.toInt() ?: 4
-        versionName = (findProperty("versionName") as String?) ?: "1.1.4"
+        versionCode = (findProperty("versionCode") as String?)?.toInt() ?: 5
+        versionName = (findProperty("versionName") as String?) ?: "1.1.5"
         buildConfigField("String", "SITE_URL", "\"https://projearkadasim.com.tr\"")
     }
 

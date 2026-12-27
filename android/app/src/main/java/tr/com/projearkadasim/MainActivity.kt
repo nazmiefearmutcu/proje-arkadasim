@@ -10,6 +10,7 @@ import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.net.Uri
+import android.net.http.SslError
 import android.os.Build
 import android.os.Bundle
 import android.os.Environment
@@ -22,6 +23,7 @@ import android.webkit.GeolocationPermissions
 import android.webkit.MimeTypeMap
 import android.webkit.PermissionRequest
 import android.webkit.RenderProcessGoneDetail
+import android.webkit.SslErrorHandler
 import android.webkit.URLUtil
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
@@ -32,6 +34,7 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Button
 import android.widget.ProgressBar
+import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.SystemBarStyle
@@ -65,6 +68,10 @@ class MainActivity : AppCompatActivity() {
     private lateinit var progress: ProgressBar
     private lateinit var errorView: View
     private val recovery = PageRecovery(this) { url -> webView.loadUrl(url) }
+    private var loadingUrl: String? = null
+    private var retryUrl = SiteConfig.HOME
+    private var engineChecked = false
+    private enum class Problem { NETWORK, CERTIFICATE, WEBVIEW }
 
     private var filePathCallback: ValueCallback<Array<Uri>>? = null
     private var cameraImageUri: Uri? = null
@@ -112,6 +119,12 @@ class MainActivity : AppCompatActivity() {
         configureWebView()
         configureRefresh()
         findViewById<Button>(R.id.retry).setOnClickListener { retry() }
+        findViewById<Button>(R.id.updateChrome).setOnClickListener {
+            openExternally("https://play.google.com/store/apps/details?id=com.android.chrome")
+        }
+        findViewById<Button>(R.id.updateWebView).setOnClickListener {
+            openExternally("https://play.google.com/store/apps/details?id=com.google.android.webview")
+        }
         onBackPressedDispatcher.addCallback(this, BackHandler())
         cleanOldCameraFiles()
 
@@ -126,7 +139,7 @@ class MainActivity : AppCompatActivity() {
         val link = intent.dataString ?: return
         if (UrlPolicy.classify(link) == LinkTarget.APP) {
             recovery.reset()
-            errorView.visibility = View.GONE
+            dismissError()
             webView.loadUrl(UrlPolicy.toHttps(link))
         }
     }
@@ -320,6 +333,7 @@ class MainActivity : AppCompatActivity() {
 
         override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
             recovery.loading()
+            loadingUrl = url
             trustedPage = UrlPolicy.classify(url) == LinkTarget.APP
         }
 
@@ -328,7 +342,8 @@ class MainActivity : AppCompatActivity() {
             swipe.isRefreshing = false
             if (trustedPage && UrlPolicy.classify(url) == LinkTarget.APP) {
                 recovery.reset()
-                errorView.visibility = View.GONE
+                dismissError()
+                checkWebViewSupport(url)
             }
             CookieManager.getInstance().flush()
             checkInbox()
@@ -336,9 +351,18 @@ class MainActivity : AppCompatActivity() {
 
         override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
             if (!request.isForMainFrame) return
-            trustedPage = false
-            showError()
-            recovery.failed(request.url.toString(), request.method, error.errorCode)
+            val url = request.url.toString()
+            val problem = if (error.errorCode == ERROR_FAILED_SSL_HANDSHAKE) Problem.CERTIFICATE else Problem.NETWORK
+            showError(url, request.method, problem)
+            if (problem == Problem.NETWORK) recovery.failed(url, request.method, error.errorCode)
+        }
+
+        override fun onReceivedSslError(view: WebView, handler: SslErrorHandler, error: SslError) {
+            // Sertifika sorunu kullanıcıya onaylatılmaz. Üçüncü taraf alt kaynaklar da her durumda iptal edilir.
+            handler.cancel()
+            if (UrlPolicy.sameDocument(loadingUrl, error.url)) {
+                showError(error.url, "GET", Problem.CERTIFICATE)
+            }
         }
 
         @RequiresApi(Build.VERSION_CODES.O)
@@ -413,18 +437,50 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun showError() {
+    /** Sürüm numarası yerine sitenin kullandığı JavaScript ve CSS katmanı desteğini denetle. */
+    private fun checkWebViewSupport(url: String) {
+        if (engineChecked) return
+        webView.evaluateJavascript("typeof globalThis !== 'undefined' && 'CSSLayerBlockRule' in window") { result ->
+            if (isFinishing || isDestroyed || !trustedPage || !UrlPolicy.sameDocument(url, webView.url)) {
+                return@evaluateJavascript
+            }
+            if (result == "true") engineChecked = true
+            if (result == "false") showError(url, "GET", Problem.WEBVIEW)
+        }
+    }
+
+    private fun showError(url: String, method: String, problem: Problem) {
+        trustedPage = false
+        if (problem != Problem.NETWORK) recovery.reset()
+        retryUrl = if (UrlPolicy.retryable(url, method)) url else SiteConfig.HOME
         firstPageShown = true
         swipe.isRefreshing = false
         progress.visibility = View.GONE
+        findViewById<TextView>(R.id.errorTitle).setText(when (problem) {
+            Problem.NETWORK -> R.string.error_title
+            Problem.CERTIFICATE -> R.string.secure_title
+            Problem.WEBVIEW -> R.string.engine_title
+        })
+        findViewById<TextView>(R.id.errorText).setText(when (problem) {
+            Problem.NETWORK -> R.string.error_text
+            Problem.CERTIFICATE -> if (Build.VERSION.SDK_INT <= 25) R.string.secure_text_legacy else R.string.secure_text
+            Problem.WEBVIEW -> R.string.engine_text
+        })
+        findViewById<View>(R.id.updates).visibility = if (problem == Problem.WEBVIEW) View.VISIBLE else View.GONE
+        swipe.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+        errorView.scrollTo(0, 0)
         errorView.visibility = View.VISIBLE
+    }
+
+    private fun dismissError() {
+        swipe.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
+        errorView.visibility = View.GONE
     }
 
     private fun retry() {
         recovery.reset()
-        errorView.visibility = View.GONE
-        val current = webView.url
-        if (current.isNullOrBlank() || current == "about:blank") webView.loadUrl(SiteConfig.HOME) else webView.reload()
+        dismissError()
+        webView.loadUrl(retryUrl)
     }
 
     // --- Dosya seçme ve kamera ---------------------------------------------------------------------

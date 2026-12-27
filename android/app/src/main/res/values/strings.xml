@@ -3,6 +3,13 @@
     <string name="app_name">ProBuddy</string>
     <string name="error_title">Bağlantı kurulamadı</string>
     <string name="error_text">İnternet bağlantını kontrol edip tekrar dene.</string>
+    <string name="secure_title">Güvenli bağlantı kurulamadı</string>
+    <string name="secure_text">ProBuddy sitenin sertifikasını doğrulayamadı. Telefonunun tarih ve saatini kontrol et. Android ile WebView güncellemelerini yükleyip tekrar dene.</string>
+    <string name="secure_text_legacy">Telefonun sitenin sertifikasını doğrulayamadı. Tarih ve saati kontrol et. Android 7.1.1 veya daha yeni bir sürüm ve güncel Chrome ya da Android System WebView kullan.</string>
+    <string name="engine_title">Tarayıcı güncellemesi gerekiyor</string>
+    <string name="engine_text">Telefonunun web bileşeni bu sayfayı görüntüleyemiyor. Play Store’da Chrome ve Android System WebView için sunulan güncellemeleri yükle. Sonra ProBuddy’yi yeniden aç.</string>
+    <string name="update_chrome">Chrome’u güncelle</string>
+    <string name="update_webview">WebView’i güncelle</string>
     <string name="retry">Tekrar dene</string>
     <string name="choose_file">Dosya seç</string>
     <string name="no_app_for_link">Bu bağlantıyı açacak bir uygulama bulunamadı.</string>

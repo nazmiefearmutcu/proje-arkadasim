@@ -1,6 +1,9 @@
 # ProBuddy Android bildirimleri
 
-Android 7 ve üzeri desteklenir. Android 13 ve üzerinde sistem izni açılışta bir defa sorulur.
+APK, API 24 ve üzerindeki cihazlara kurulabilir. Canlı sitenin sertifikası için standart Android 7.1.1 veya
+daha yeni bir sürüm, arayüz için güncel Android System WebView veya Chrome gerekir.
+Sertifika doğrulaması başarısız olursa uygulama bağlantıyı iptal eder ve ana sayfa için güncelleme bilgisi gösterir.
+Android 13 ve üzerinde sistem izni açılışta bir defa sorulur.
 Kullanıcı Bildirimler veya Ayarlar ekranından izinleri ve deneme bildirimini yönetir.
 Android 8 ve üzerindeki mesaj, proje ve hesap kanalları ayrı ayrı kapatılabilir.
 

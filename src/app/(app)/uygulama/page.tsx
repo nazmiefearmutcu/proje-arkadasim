@@ -9,12 +9,12 @@ import { latestAndroidRelease } from "@/lib/mobile-release";
 
 export const metadata = {
   title: "Android uygulaması",
-  description: "ProBuddy'yi Android telefonuna indir: projeler, başvurular, mesajlar ve bildirimler cebinde.",
+  description: "ProBuddy’yi Android telefonuna indir. Projelerini, başvurularını ve mesajlarını telefonundan takip et.",
 };
 
 const FEATURES = [
   { icon: Smartphone, text: "Panda simgesine basılı tutup mesajlarına, projelere veya bildirimlerine git." },
-  { icon: Bell, text: "Mesaj, başvuru ve ekip davetlerini ayrı ayrı yönet. Bildirime dokununca ilgili ekran açılır." },
+  { icon: Bell, text: "Mesaj, proje ve hesap bildirimlerini ayrı ayrı yönet. Bildirime dokununca ilgili ekran açılır." },
   { icon: Share2, text: "Bir projenin veya profilin bağlantısını telefonundaki uygulamalarla paylaş." },
   { icon: Camera, text: "Belgeni ya da proje görselini kamerayla çekip doğrudan yükle." },
   { icon: Link2, text: "Paylaşılan ProBuddy bağlantıları doğrudan uygulamada açılır." },
@@ -32,7 +32,7 @@ export default async function Page() {
     release?.publishedAt
       ? new Intl.DateTimeFormat("tr-TR", { dateStyle: "long", timeZone: "Europe/Istanbul" }).format(release.publishedAt)
       : null,
-    "Android 7.0 ve üstü",
+    "Android 7.1.1 ve üzeri",
   ].filter(Boolean);
 
   return (
@@ -69,6 +69,10 @@ export default async function Page() {
 
         <Card className="flex flex-col gap-3 p-5">
           <h2 className="t-section text-ink">Nasıl kurulur</h2>
+          <p className="t-body text-ink-2">
+            ProBuddy internet bağlantısı ve güncel Android System WebView veya Chrome gerektirir.
+            Güvenli bağlantı hatası görürsen telefonunun tarihini, saatini ve sistem güncellemelerini kontrol et.
+          </p>
           <ol className="flex list-decimal flex-col gap-2 pl-5 t-body text-ink-2">
             <li>Android telefonunda indirme düğmesine dokun.</li>
             <li>İndirme bitince bildirimden ya da İndirilenler klasöründen probuddy.apk dosyasını aç.</li>
@@ -78,7 +82,9 @@ export default async function Page() {
           </ol>
           <p className="t-meta t-prose text-ink-3">
             APK doğrudan dağıtılıyor. Güncellemek için eski uygulamayı silmeden yeni sürümü yükle.
-            Pil tasarrufu ve bağlantı durumuna göre bildirimler gecikebilir.
+            Bildirimler gecikirse pil tasarrufu ayarlarını ve internet bağlantını kontrol et.
+            Daha hızlı teslim için Bildirimler → Bildirim ayarları bölümünde varsa “Canlı bildirimleri aç”
+            seçeneğini kullanabilirsin. Bu bağlantı ek pil ve veri kullanır.
           </p>
           {release?.sha256 ? (
             <p className="t-meta text-ink-3">

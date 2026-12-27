@@ -294,27 +294,29 @@ Oracle Cloud Always Free üzerinde Docker + otomatik HTTPS ile tek komutluk kuru
 
 ## Android uygulaması
 
-`android/` klasöründeki Kotlin uygulaması (paket `tr.com.projearkadasim`, Android 7.0+) sitenin tamamını bir
-WebView içinde açar ve üstüne yerel özellikler ekler; site güncellenince uygulama da kendiliğinden güncel olur:
+`android/` klasöründeki Kotlin uygulaması (paket `tr.com.projearkadasim`) siteyi WebView içinde açar.
+Canlı siteye bağlantı için Android 7.1.1 veya daha yeni bir sürüm ile güncel WebView ya da Chrome gerekir.
 
 - Açılış ekranı, kenardan kenara çizim, aşağı çekip yenileme, geri tuşu, çevrimdışı "tekrar dene" ekranı.
 - Belge ve görsel yüklemede telefonun kamerası ya da dosyaları (kamera izni istenmez).
 - İndirmeler (KVKK veri dökümü oturum çereziyle) ve WebView'un desteklemediği işler için köprü
   (`window.ProBuddyAndroid`: kurtarma kodlarını İndirilenler'e kaydetme, panoya kopyalama; `src/lib/mobile-bridge.ts`).
-- Arka planda 15 dakikada bir `/api/me/counters` sorulur; yeni mesaj, istek, davet ya da bildirimde telefon bildirimi.
+- Mesaj, proje ve hesap bildirimleri `/api/me/mobile` üzerinden oturuma göre alınır.
+  [Bildirimlerin teslimi ve sunucu ayarları](docs/android-notifications.md) canlı bağlantıyı, dönemsel kontrolleri
+  ve isteğe bağlı Firebase kurulumunu açıklar.
 - ProBuddy bağlantıları uygulamada açılır (App Links; alan adı `public/.well-known/assetlinks.json` ile doğrulanır).
   Başka sitelere, e-Devlet'e, e-postaya ve doğrulama uygulamasına giden bağlantılar sistemde açılır.
 - Kullanıcı ajanına `ProBuddyAndroid/<sürüm>` eklenir; site bununla uygulamada olduğunu anlar.
 
-**Mobil sitede indirme balonu:** Android telefondan gelen ziyaretçiye alttan "Uygulamada aç" balonu çıkar
-(`src/components/mobile/app-install-prompt.tsx`): uygulama yüklüyse aynı sayfa uygulamada açılır, değilse
-`/uygulama` indirme sayfasına gidilir. "Mobil siteden devam et" 3 gün gizler. Uygulamanın içinde, masaüstünde ve
-iPhone'da görünmez. `/indir/android` son sürümün APK'sına yönlendirir (`ANDROID_APK_URL` ile değiştirilebilir).
+**Mobil sitede uygulama önerisi** mobil ziyaretçilere yalnızca Android sürümü olduğunu belirtir.
+Android tarayıcılarında APK indirme ve yüklü uygulamayı açma seçenekleri bulunur. iPhone ve iPad’de
+uygulama bilgisi ve sitede devam etme seçeneği sunulur. Kart kapatılırsa üç gün gizlenir. Masaüstünde ve
+uygulama içinde görünmez. `/uygulama` kurulum bilgilerini gösterir. `/indir/android` güncel APK’ya yönlendirir.
 
-**Derleme ve yayın:** `android/` değişince GitHub Actions (`.github/workflows/android.yml`) birim testlerini çalıştırır,
+**Derleme ve yayın** için `android/` değişince GitHub Actions (`.github/workflows/android.yml`) birim testlerini çalıştırır,
 APK'yı derleyip imzalar, imzanın `assetlinks.json`'daki anahtarla aynı olduğunu denetler, Android 14 emülatöründe
-açıp ekran görüntüsü alır ve geçerse `android-v1.0.<n>` adıyla GitHub sürümü yayınlar. Yerelde: JDK 17 ve Android
-SDK ile `cd android && ./gradlew assembleDebug` (ya da klasörü Android Studio'da aç).
+açıp ekran görüntüsü alır ve geçerse `android-v1.1.<n>` adıyla GitHub sürümü yayınlar. Yerel derleme için JDK 17 ve Android
+SDK ile `cd android && ./gradlew assembleDebug` çalıştırılabilir.
 
 **İmza anahtarı:** Depoda yoktur; GitHub'da `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`,
 `ANDROID_KEY_PASSWORD` gizli değişkenlerinde ve operatörün bilgisayarındaki yedekte durur. Kaybolursa yüklü uygulamalar

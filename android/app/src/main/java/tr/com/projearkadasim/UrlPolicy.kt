@@ -37,6 +37,17 @@ object UrlPolicy {
     fun toHttps(url: String): String =
         if (url.startsWith("http://", ignoreCase = true)) "https://" + url.substring("http://".length) else url
 
+    /** Bir alt kaynağın TLS hatası ekranın tamamını kapatmamalı. Kök adresteki / ve sayfa içi çapa önemsiz. */
+    fun sameDocument(first: String?, second: String?): Boolean {
+        if (first == null || second == null || classify(first) != LinkTarget.APP ||
+            classify(second) != LinkTarget.APP) return false
+        val a = URI(first.trim())
+        val b = URI(second.trim())
+        return a.scheme.equals("https", true) && b.scheme.equals("https", true) &&
+            a.host.equals(b.host, true) && a.rawPath.ifEmpty { "/" } == b.rawPath.ifEmpty { "/" } &&
+            a.rawQuery == b.rawQuery
+    }
+
     /** Yalnız ProBuddy sayfalarını aç. Form gönderimleri, API istekleri ve indirmeler tekrarlanmaz. */
     fun retryable(url: String, method: String): Boolean {
         if (method != "GET" || classify(url) != LinkTarget.APP) return false

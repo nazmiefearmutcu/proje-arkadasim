@@ -28,50 +28,89 @@
         android:progressBackgroundTint="@android:color/transparent"
         android:visibility="gone" />
 
-    <LinearLayout
+    <ScrollView
         android:id="@+id/error"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:background="@color/surface"
-        android:gravity="center"
-        android:orientation="vertical"
-        android:padding="32dp"
+        android:fillViewport="true"
         android:visibility="gone">
 
-        <ImageView
-            android:layout_width="96dp"
-            android:layout_height="96dp"
-            android:contentDescription="@null"
-            android:src="@drawable/splash_icon" />
-
-        <TextView
-            android:layout_width="wrap_content"
+        <LinearLayout
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:text="@string/error_title"
-            android:textColor="@color/ink"
-            android:textSize="20sp"
-            android:textStyle="bold" />
-
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
             android:gravity="center"
-            android:text="@string/error_text"
-            android:textColor="@color/ink_secondary"
-            android:textSize="15sp" />
+            android:orientation="vertical"
+            android:padding="32dp">
 
-        <Button
-            android:id="@+id/retry"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="24dp"
-            android:backgroundTint="@color/pen"
-            android:minHeight="48dp"
-            android:paddingHorizontal="24dp"
-            android:text="@string/retry"
-            android:textAllCaps="false"
-            android:textColor="@color/surface" />
-    </LinearLayout>
+            <ImageView
+                android:layout_width="96dp"
+                android:layout_height="96dp"
+                android:contentDescription="@null"
+                android:src="@drawable/splash_icon" />
+
+            <TextView
+                android:id="@+id/errorTitle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:gravity="center"
+                android:text="@string/error_title"
+                android:textColor="@color/ink"
+                android:textSize="20sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/errorText"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:gravity="center"
+                android:text="@string/error_text"
+                android:textColor="@color/ink_secondary"
+                android:textSize="15sp" />
+
+            <LinearLayout
+                android:id="@+id/updates"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:gravity="center"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <Button
+                    android:id="@+id/updateChrome"
+                    style="?android:attr/borderlessButtonStyle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:minHeight="48dp"
+                    android:text="@string/update_chrome"
+                    android:textAllCaps="false"
+                    android:textColor="@color/pen" />
+
+                <Button
+                    android:id="@+id/updateWebView"
+                    style="?android:attr/borderlessButtonStyle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:minHeight="48dp"
+                    android:text="@string/update_webview"
+                    android:textAllCaps="false"
+                    android:textColor="@color/pen" />
+            </LinearLayout>
+
+            <Button
+                android:id="@+id/retry"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="24dp"
+                android:backgroundTint="@color/pen"
+                android:minHeight="48dp"
+                android:paddingHorizontal="24dp"
+                android:text="@string/retry"
+                android:textAllCaps="false"
+                android:textColor="@color/surface" />
+        </LinearLayout>
+    </ScrollView>
 </FrameLayout>

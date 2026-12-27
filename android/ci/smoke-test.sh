@@ -10,7 +10,24 @@ mkdir -p "$OUT"
 
 shot() {
   adb exec-out screencap -p > "$OUT/$1.png"
+  : > "$OUT/$1.xml"
   adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1 && adb shell cat /sdcard/ui.xml > "$OUT/$1.xml"
+}
+
+page_ready() {
+  [ -s "$OUT/$1.xml" ] && ! grep -Fq "$PKG:id/error" "$OUT/$1.xml" &&
+    grep -Fq "$2" "$OUT/$1.xml"
+}
+
+check_page() {
+  local name="$1" title="$2" attempt
+  for attempt in 1 2 3; do
+    shot "$name"
+    if page_ready "$name" "$title"; then return 0; fi
+    if [ "$attempt" != 3 ]; then sleep 5; fi
+  done
+  echo "HATA: $name ekranı beklenen sayfayı açmadı"
+  exit 1
 }
 
 alive() {
@@ -31,33 +48,29 @@ adb shell am start -W -n "$PKG/.MainActivity"
 sleep 30
 alive "açılış"
 shot "01-ana-sayfa"
-if grep -q 'Bağlantı kurulamadı' "$OUT/01-ana-sayfa.xml" 2>/dev/null; then
+if ! page_ready "01-ana-sayfa" "android.webkit.WebView"; then
   echo "Emülatörün bağlantısı geç açıldı, otomatik yeniden deneme kontrol ediliyor"
   sleep 15
-  shot "01-yeniden"
-  if [ ! -s "$OUT/01-yeniden.xml" ] || grep -q 'Bağlantı kurulamadı' "$OUT/01-yeniden.xml"; then
-    echo "Ana sayfa bağlantı ekranında kaldı"
-    exit 1
-  fi
+  check_page "01-yeniden" "android.webkit.WebView"
 fi
 
 echo "== ProBuddy bağlantısı uygulamada açılır"
 adb shell am start -W -a android.intent.action.VIEW -d "https://projearkadasim.com.tr/projeler" "$PKG"
 sleep 15
 alive "bağlantı"
-shot "02-projeler"
+check_page "02-projeler" "Projeler · ProBuddy"
 
 echo "== oturum gerektiren sayfa giriş sayfasına yönlenir"
 adb shell am start -W -a android.intent.action.VIEW -d "https://projearkadasim.com.tr/dogrulama" "$PKG"
 sleep 15
 alive "giriş yönlendirmesi"
-shot "03-giris"
+check_page "03-giris" "Giriş yap · ProBuddy"
 
 echo "== geri tuşu bir önceki sayfaya döner"
 adb shell input keyevent KEYCODE_BACK
 sleep 6
 alive "geri tuşu"
-shot "04-geri"
+check_page "04-geri" "Projeler · ProBuddy"
 
 echo "== uygulama bağlantıları (alan adı doğrulaması)"
 adb shell pm verify-app-links --re-verify "$PKG" || true

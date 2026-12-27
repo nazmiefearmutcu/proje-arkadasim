@@ -5,6 +5,19 @@ import org.junit.Test
 
 class UrlPolicyTest {
     @Test
+    fun yalnizAnaSayfaninSertifikaHatasiTamEkranGosterilir() {
+        val site = "https://projearkadasim.com.tr"
+        assertEquals(true, UrlPolicy.sameDocument(site, site + "/"))
+        assertEquals(true, UrlPolicy.sameDocument(site + ":443/giris#form", site + "/giris"))
+        assertEquals(false, UrlPolicy.sameDocument(site, site + "/logo.png"))
+        assertEquals(false, UrlPolicy.sameDocument(site + "/p?x=1", site + "/p?x=2"))
+        assertEquals(false, UrlPolicy.sameDocument(site, site + ":8080/"))
+        assertEquals(false, UrlPolicy.sameDocument(site, "https://example.com/"))
+        assertEquals(false, UrlPolicy.sameDocument(null, site))
+        assertEquals(false, UrlPolicy.sameDocument(site, "http://projearkadasim.com.tr/"))
+    }
+
+    @Test
     fun baglantiDonunceYalnizSiteSayfasiAcilir() {
         val root = "https://projearkadasim.com.tr"
         assertEquals(true, UrlPolicy.retryable(root, "GET"))

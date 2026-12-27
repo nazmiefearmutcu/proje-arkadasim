@@ -37,7 +37,7 @@ class PhoneDeliveryTest {
         MobileSync.applyFeed(ctx, event("first"), "local-test")
         waitFor { active() != null }
         val first = active()!!
-        assertEquals("messages", first.notification.channelId)
+        if (android.os.Build.VERSION.SDK_INT >= 26) assertEquals("messages", first.notification.channelId)
         assertEquals("Yeni mesaj", first.notification.extras.getString(Notification.EXTRA_TITLE))
         assertEquals(Notification.VISIBILITY_PRIVATE, first.notification.visibility)
         assertEquals("Yeni bildirimin var.", first.notification.publicVersion.extras.getString(Notification.EXTRA_TEXT))
