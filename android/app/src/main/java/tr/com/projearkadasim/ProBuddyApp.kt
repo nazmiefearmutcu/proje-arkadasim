@@ -3,6 +3,7 @@ package tr.com.projearkadasim
 import android.app.Application
 import android.content.Context
 import android.os.Build
+import android.os.SystemClock
 import androidx.work.*
 import com.google.firebase.FirebaseApp
 import com.google.firebase.FirebaseOptions
@@ -22,16 +23,19 @@ class ProBuddyApp : Application() {
 
 /** İzin verilmeden kayıt yapılmaz. Sunucudan gelen Android istemci ayarları gönderme yetkisi içermez. */
 object Push {
-    private var requesting = false
+    private val attempts = RegistrationAttempts()
     private fun prefs(context: Context) = context.getSharedPreferences("push", Context.MODE_PRIVATE)
     fun configured(context: Context) = prefs(context).contains("config")
+    @Synchronized fun waitingForRegistration(context: Context) =
+        token(context) != null || attempts.waiting(SystemClock.elapsedRealtime())
 
     @Synchronized fun start(context: Context, config: JSONObject? = null) {
         if (!Notifications.canPost(context)) return
         val store = prefs(context)
         if (config != null) store.edit().putString("config", config.toString()).apply()
         val json = config ?: store.getString("config", null)?.let { JSONObject(it) } ?: return
-        if (requesting || !store.getString("token", null).isNullOrEmpty() && FirebaseApp.getApps(context).isNotEmpty()) return
+        if (token(context) != null && FirebaseApp.getApps(context).isNotEmpty()) return
+        if (!attempts.begin(SystemClock.elapsedRealtime())) return
         runCatching {
             if (FirebaseApp.getApps(context).isEmpty()) {
                 val options = FirebaseOptions.Builder()
@@ -41,21 +45,20 @@ object Push {
                     .setApiKey(json.getString("apiKey")).build()
                 FirebaseApp.initializeApp(context, options)
             }
-            requesting = true
-            FirebaseMessaging.getInstance().register().addOnCompleteListener {
-                synchronized(this) { requesting = false }
-            }
-        }.onFailure { requesting = false }
+            // Kimlik yalnız onRegistered üzerinden gelir. Kayıt gecikirse canlı bağlantı seçilebilir.
+            FirebaseMessaging.getInstance().register()
+        }
     }
 
     fun token(context: Context): String? = prefs(context).getString("token", null)
-    fun remember(context: Context, token: String) {
-        if (!Notifications.canPost(context) || token == token(context)) return
+    @Synchronized fun remember(context: Context, token: String) {
+        if (!configured(context) || !Notifications.canPost(context) || token == token(context)) return
         prefs(context).edit().putString("token", token).apply()
         MobileWorker.now(context)
     }
 
-    fun disable(context: Context) {
+    @Synchronized fun disable(context: Context) {
+        attempts.reset()
         if (token(context) != null && FirebaseApp.getApps(context).isNotEmpty()) {
             runCatching { FirebaseMessaging.getInstance().unregister() }
         }

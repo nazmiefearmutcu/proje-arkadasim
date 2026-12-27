@@ -99,7 +99,9 @@ object MobileSync {
 
         if (session != cookie() || !Notifications.canPost(context)) return SyncResult.RETRY
         applyFeed(context, json, account)
-        json.optJSONObject("firebase")?.let { Push.start(context.applicationContext, it) }
+        val config = json.optJSONObject("firebase")
+        if (config != null) Push.start(context.applicationContext, config)
+        else if (Push.configured(context)) Push.disable(context)
         return SyncResult.OK
     }
 

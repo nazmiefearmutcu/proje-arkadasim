@@ -5,6 +5,7 @@ import android.annotation.SuppressLint
 import android.app.DownloadManager
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Color
@@ -83,6 +84,9 @@ class MainActivity : AppCompatActivity() {
     private var inboxJob: Job? = null
     private var periodicCheck: Job? = null
     private var resumed = false
+    private val inboxChanges = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (resumed && (key == "push" || key == null)) refreshControls()
+    }
     private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
         MobileWorker.schedule(this)
         checkInbox()
@@ -133,6 +137,7 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         resumed = true
+        getSharedPreferences("inbox", MODE_PRIVATE).registerOnSharedPreferenceChangeListener(inboxChanges)
         MobileWorker.schedule(this)
         checkInbox()
         periodicCheck?.cancel()
@@ -146,6 +151,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onPause() {
         resumed = false
+        getSharedPreferences("inbox", MODE_PRIVATE).unregisterOnSharedPreferenceChangeListener(inboxChanges)
         MobileSync.visiblePath = null
         periodicCheck?.cancel()
         super.onPause()
@@ -161,7 +167,7 @@ class MainActivity : AppCompatActivity() {
             refreshControls()
             val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
             if (result == SyncResult.OK && resumed && trustedPage && !isFinishing &&
-                MobileSync.status(this@MainActivity) == "periodic" && !Push.configured(this@MainActivity) &&
+                MobileSync.status(this@MainActivity) == "periodic" && !Push.waitingForRegistration(this@MainActivity) &&
                 !prefs.getBoolean("live_offered", false)) {
                 prefs.edit().putBoolean("live_offered", true).apply()
                 showNotificationSettings()
@@ -276,13 +282,15 @@ class MainActivity : AppCompatActivity() {
             return
         }
         val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
+        if (prefs.getBoolean(KEY_ASKED_NOTIFICATIONS, false)) return
+        // Android, yükseltme veya geri yükleme sırasında izni önceden verebilir.
+        // Daha sonra sistem ayarlarından kapatılırsa kendiliğinden tekrar isteme.
+        prefs.edit().putBoolean(KEY_ASKED_NOTIFICATIONS, true).apply()
         val granted = ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) ==
             PackageManager.PERMISSION_GRANTED
-        if (granted || prefs.getBoolean(KEY_ASKED_NOTIFICATIONS, false)) {
-            return
+        if (!granted && !shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)) {
+            notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
-        prefs.edit().putBoolean(KEY_ASKED_NOTIFICATIONS, true).apply()
-        notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
     }
 
     // --- Gezinme -------------------------------------------------------------------------------

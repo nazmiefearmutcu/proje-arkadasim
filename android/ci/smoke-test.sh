@@ -55,6 +55,21 @@ adb shell pm verify-app-links --re-verify "$PKG" || true
 sleep 20
 adb shell pm get-app-links "$PKG" | tee "$OUT/app-links.txt"
 
+echo "== önceden verilmiş bildirim izninin kapatılması"
+if [ "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" -ge 33 ]; then
+  adb shell pm revoke "$PKG" android.permission.POST_NOTIFICATIONS || exit 1
+  adb shell am force-stop "$PKG"
+  adb shell am start -W -n "$PKG/.MainActivity" > "$OUT/izin.txt" || exit 1
+  sleep 5
+  adb shell dumpsys window | grep 'mCurrentFocus' >> "$OUT/izin.txt"
+  if grep -q 'GrantPermissionsActivity' "$OUT/izin.txt"; then
+    echo "Kapatılan izin yeniden soruldu"
+    exit 1
+  fi
+  alive "izin kapalı"
+  adb shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS || exit 1
+fi
+
 adb logcat -d -v brief > "$OUT/logcat.txt"
 if grep -E "FATAL EXCEPTION" -A 5 "$OUT/logcat.txt" | grep -q "$PKG"; then
   echo "HATA: uygulama çöktü"
