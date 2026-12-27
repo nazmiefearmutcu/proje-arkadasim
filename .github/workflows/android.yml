@@ -55,6 +55,12 @@ jobs:
           ./gradlew --no-daemon --stacktrace testReleaseUnitTest assembleRelease \
             -PversionCode=${{ github.run_number }} -PversionName=${{ steps.version.outputs.name }}
 
+      - name: APK içinde bildirim kaydı ve izin ayarlarını doğrula
+        run: |
+          APK=android/app/build/outputs/apk/release/app-release.apk
+          "$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer" manifest print "$APK" |
+            python3 android/ci/verify-notifications.py
+
       - name: İmzayı doğrula
         run: |
           APK=android/app/build/outputs/apk/release/app-release.apk
