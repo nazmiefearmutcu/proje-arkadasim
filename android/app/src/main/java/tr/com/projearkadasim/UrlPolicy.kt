@@ -37,6 +37,15 @@ object UrlPolicy {
     fun toHttps(url: String): String =
         if (url.startsWith("http://", ignoreCase = true)) "https://" + url.substring("http://".length) else url
 
+    /** Yalnız ProBuddy sayfalarını aç. Form gönderimleri, API istekleri ve indirmeler tekrarlanmaz. */
+    fun retryable(url: String, method: String): Boolean {
+        if (method != "GET" || classify(url) != LinkTarget.APP) return false
+        val uri = URI(url)
+        if (!uri.scheme.equals("https", ignoreCase = true)) return false
+        val first = uri.normalize().path.orEmpty().trimStart('/').substringBefore('/')
+        return first !in setOf("api", "indir", "auth", "cikis")
+    }
+
     fun shareable(url: String): String? {
         if (classify(url) != LinkTarget.APP) return null
         val path = URI(url).rawPath ?: return null

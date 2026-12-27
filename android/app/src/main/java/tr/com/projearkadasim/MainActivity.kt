@@ -64,6 +64,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var swipe: SwipeRefreshLayout
     private lateinit var progress: ProgressBar
     private lateinit var errorView: View
+    private val recovery = PageRecovery(this) { url -> webView.loadUrl(url) }
 
     private var filePathCallback: ValueCallback<Array<Uri>>? = null
     private var cameraImageUri: Uri? = null
@@ -124,6 +125,7 @@ class MainActivity : AppCompatActivity() {
         setIntent(intent)
         val link = intent.dataString ?: return
         if (UrlPolicy.classify(link) == LinkTarget.APP) {
+            recovery.reset()
             errorView.visibility = View.GONE
             webView.loadUrl(UrlPolicy.toHttps(link))
         }
@@ -137,6 +139,7 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         resumed = true
+        recovery.resume()
         getSharedPreferences("inbox", MODE_PRIVATE).registerOnSharedPreferenceChangeListener(inboxChanges)
         MobileWorker.schedule(this)
         checkInbox()
@@ -151,6 +154,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onPause() {
         resumed = false
+        recovery.pause()
         getSharedPreferences("inbox", MODE_PRIVATE).unregisterOnSharedPreferenceChangeListener(inboxChanges)
         MobileSync.visiblePath = null
         periodicCheck?.cancel()
@@ -315,18 +319,26 @@ class MainActivity : AppCompatActivity() {
         }
 
         override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
+            recovery.loading()
             trustedPage = UrlPolicy.classify(url) == LinkTarget.APP
         }
 
         override fun onPageFinished(view: WebView, url: String) {
             firstPageShown = true
             swipe.isRefreshing = false
+            if (trustedPage && UrlPolicy.classify(url) == LinkTarget.APP) {
+                recovery.reset()
+                errorView.visibility = View.GONE
+            }
             CookieManager.getInstance().flush()
             checkInbox()
         }
 
         override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
-            if (request.isForMainFrame) showError()
+            if (!request.isForMainFrame) return
+            trustedPage = false
+            showError()
+            recovery.failed(request.url.toString(), request.method, error.errorCode)
         }
 
         @RequiresApi(Build.VERSION_CODES.O)
@@ -409,6 +421,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun retry() {
+        recovery.reset()
         errorView.visibility = View.GONE
         val current = webView.url
         if (current.isNullOrBlank() || current == "about:blank") webView.loadUrl(SiteConfig.HOME) else webView.reload()

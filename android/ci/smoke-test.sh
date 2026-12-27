@@ -31,6 +31,15 @@ adb shell am start -W -n "$PKG/.MainActivity"
 sleep 30
 alive "açılış"
 shot "01-ana-sayfa"
+if grep -q 'Bağlantı kurulamadı' "$OUT/01-ana-sayfa.xml" 2>/dev/null; then
+  echo "Emülatörün bağlantısı geç açıldı, otomatik yeniden deneme kontrol ediliyor"
+  sleep 15
+  shot "01-yeniden"
+  if [ ! -s "$OUT/01-yeniden.xml" ] || grep -q 'Bağlantı kurulamadı' "$OUT/01-yeniden.xml"; then
+    echo "Ana sayfa bağlantı ekranında kaldı"
+    exit 1
+  fi
+fi
 
 echo "== ProBuddy bağlantısı uygulamada açılır"
 adb shell am start -W -a android.intent.action.VIEW -d "https://projearkadasim.com.tr/projeler" "$PKG"
